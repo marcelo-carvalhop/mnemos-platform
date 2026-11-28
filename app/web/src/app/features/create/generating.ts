@@ -56,7 +56,8 @@ import { PendingGenerations } from '../../core/open-generations';
         </ol>
 
         <p class="leave">
-          Pode sair desta tela — o trabalho continua no servidor e os cards esperam sua aprovação.
+          Pode sair desta tela. O trabalho continua no servidor e os cards ficam esperando sua
+          aprovação.
         </p>
         <a class="secondary" routerLink="/hoje">Continuar em segundo plano</a>
       </section>

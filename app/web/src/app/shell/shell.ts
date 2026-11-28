@@ -11,6 +11,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { PendingGenerations } from '../core/open-generations';
+import { Credits } from '../core/credits';
 import { Session } from '../core/session';
 import { Store } from '../core/store';
 import { Sync } from '../core/sync';
@@ -76,6 +77,11 @@ import { Sync } from '../core/sync';
                   <span>{{ item.label }}</span>
                   @if (item.path === '/hoje' && dueCount() > 0) {
                     <span class="badge">{{ dueCount() }}</span>
+                  }
+                  @if (item.path === '/carteira' && credits.wallet(); as w) {
+                    <span class="count mn-mono" [class.low]="w.has_plan && w.total_left < 20">{{
+                      w.total_left
+                    }}</span>
                   }
                   @if (item.path === '/biblioteca' && cardCount() > 0) {
                     <span class="count mn-mono">{{ cardCount() }}</span>
@@ -311,6 +317,29 @@ import { Sync } from '../core/sync';
                 </a>
               </li>
               <li>
+                <a routerLink="/carteira" (click)="more.close()">
+                  <svg
+                    aria-hidden="true"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="6" width="18" height="14" rx="2" />
+                    <path d="M3 10h18M16 15h2" />
+                  </svg>
+                  Carteira de IA
+                  @if (credits.wallet(); as w) {
+                    <span class="sheet-count mn-mono">{{ w.total_left }}</span>
+                  }
+                  <span class="chev" aria-hidden="true">›</span>
+                </a>
+              </li>
+              <li>
                 <a routerLink="/configuracoes" (click)="more.close()">
                   <svg
                     aria-hidden="true"
@@ -368,12 +397,14 @@ export class Shell {
   protected readonly store = inject(Store);
   protected readonly sync = inject(Sync);
   protected readonly gens = inject(PendingGenerations);
+  protected readonly credits = inject(Credits);
 
   protected readonly sections = [
     { path: '/hoje', label: 'Hoje' },
     { path: '/biblioteca', label: 'Biblioteca' },
     { path: '/progresso', label: 'Progresso' },
     { path: '/dispositivo', label: 'Dispositivo' },
+    { path: '/carteira', label: 'Carteira de IA' },
   ];
 
   /** A rota atual, como sinal. */
@@ -410,7 +441,7 @@ export class Shell {
 
   /** "Mais" fica marcado quando a tela aberta mora dentro dele. */
   protected readonly inMore = computed(() =>
-    ['/dispositivo', '/configuracoes'].some((p) => this.route().startsWith(p)),
+    ['/dispositivo', '/configuracoes', '/carteira'].some((p) => this.route().startsWith(p)),
   );
 
   /** O estado da sincronização, nas três formas que as duas barras usam. */
@@ -438,7 +469,11 @@ export class Shell {
   /** A cada troca de tela, pergunta de novo o que o servidor ainda deve. */
   private readonly refreshGenerations = effect(() => {
     this.route();
-    untracked(() => void this.gens.refresh());
+    untracked(() => {
+      void this.gens.refresh();
+      // O saldo muda depois de gerar ou perguntar: a troca de tela o atualiza.
+      void this.credits.refresh();
+    });
   });
 
   constructor() {

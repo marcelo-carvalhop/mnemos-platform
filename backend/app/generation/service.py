@@ -10,6 +10,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.contract import ErrorCode
+from app.credits import service as credits
 from app.generation.text import constrain
 from app.models import Card, Deck, GenerationJob, PendingCard
 from app.quota import service as quota
@@ -89,6 +90,19 @@ def enqueue(
         at=now,
     )
 
+    # Carteira de IA: reserva o máximo que esta geração pode custar. Sem
+    # saldo, nada é gravado (CreditsExhausted sobe antes do INSERT).
+    if credits.has_ai_plan(session, user_id, now):
+        credits.hold(
+            session,
+            user_id,
+            credits.hold_for_generation(source_type, requested_count),
+            kind="generation",
+            ref=job_id,
+            note=_credit_note(source_type, topic, deck.name),
+            at=now,
+        )
+
     job = GenerationJob(
         id=job_id,
         user_id=user_id,
@@ -107,6 +121,20 @@ def enqueue(
     session.add(job)
     session.flush()
     return job
+
+
+def _credit_note(source_type: str, topic: str | None, deck_name: str) -> str:
+    label = {"pdf": "PDF", "photo": "Foto", "text": "Texto"}.get(source_type)
+    subject = (topic or "").strip() if source_type == "topic" else deck_name
+    return f"{label} · {subject}" if label else subject or deck_name
+
+
+def note_pages(session: Session, job_id: str, pages: int | None) -> None:
+    """Páginas lidas (PDF ou foto): entram no custo da geração."""
+    job = session.get(GenerationJob, job_id)
+    if job is not None and pages:
+        job.pages_read = pages
+        session.flush()
 
 
 def claim_next(session: Session, *, now: datetime | None = None) -> GenerationJob | None:
@@ -200,6 +228,14 @@ def complete(
     job.finished_at = now
     if job.quota_reservation_id:
         quota.commit(session, job.quota_reservation_id)
+    # Cobra o que saiu de fato: os cards gerados e as páginas lidas.
+    credits.settle(
+        session,
+        job.user_id,
+        job.id,
+        credits.generation_cost(len(pending), job.pages_read or 0),
+        at=now,
+    )
     session.flush()
     return pending
 
@@ -238,6 +274,8 @@ def _fail(
     # taking away the only one they had.
     if refund and job.quota_reservation_id:
         quota.release(session, job.quota_reservation_id)
+    # Uma geração que falha não custa créditos.
+    credits.release(session, job.user_id, job.id)
 
     session.flush()
     return []

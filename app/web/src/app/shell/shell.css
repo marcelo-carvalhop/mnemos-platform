@@ -24,9 +24,20 @@
   min-height: 100vh;
 }
 
+/* A barra fica presa à altura da janela: só o conteúdo rola. Antes ela
+ * crescia com a página e empurrava Sincronização, Configurações e Sair para
+ * o fim de telas compridas. Se a janela for baixa demais, a própria barra
+ * rola, sem esconder o rodapé atrás do conteúdo. */
 .rail {
   width: 240px;
   flex: 0 0 240px;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
   background: var(--mn-surface-sunken);
   border-right: 1px solid var(--mn-line);
   display: flex;
@@ -519,4 +530,15 @@
  * já com o anel de foco, como se tivesse sido escolhido. */
 .sheet-body:focus {
   outline: none;
+}
+
+/* Saldo da carteira: discreto, e em alerta quando está acabando. */
+.sections a .count.low {
+  color: var(--mn-again);
+}
+.sheet-count {
+  margin-left: auto;
+  margin-right: 6px;
+  font-size: 13px;
+  color: var(--mn-text-muted);
 }

@@ -122,6 +122,21 @@ export class Session {
     }
   }
 
+  /** Manda o link de senha nova. A mesma resposta para qualquer e-mail. */
+  async forgotPassword(email: string): Promise<void> {
+    await this.post('/v1/auth/forgot-password', { email });
+  }
+
+  /** Troca a senha pelo link do e-mail e já entra neste navegador. */
+  async resetPassword(token: string, password: string): Promise<void> {
+    const pair = await this.post<TokenPair>('/v1/auth/reset-password', {
+      token,
+      password,
+      device_id: this.deviceId,
+    });
+    this.store(pair);
+  }
+
   async signIn(email: string, password: string): Promise<void> {
     const pair = await this.post<TokenPair>('/v1/auth/login', {
       email,

@@ -439,3 +439,11 @@ textarea:focus {
 .fallback .link {
   align-self: flex-start;
 }
+
+.to-wallet {
+  display: inline-block;
+  margin-left: 6px;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}

@@ -67,6 +67,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/progress/progress').then((m) => m.Progress),
       },
       {
+        path: 'carteira',
+        loadComponent: () => import('./features/wallet/wallet').then((m) => m.WalletPage),
+      },
+      {
         path: 'dispositivo',
         loadComponent: () => import('./features/device/device').then((m) => m.Device),
       },
@@ -84,6 +88,15 @@ export const routes: Routes = [
   {
     path: 'entrar',
     loadComponent: () => import('./features/landing/sign-in').then((m) => m.SignIn),
+  },
+  {
+    path: 'esqueci-senha',
+    loadComponent: () => import('./features/landing/password').then((m) => m.ForgotPassword),
+  },
+  {
+    // O link do e-mail de senha nova. Sem guarda, como a confirmação.
+    path: 'redefinir-senha',
+    loadComponent: () => import('./features/landing/password').then((m) => m.ResetPassword),
   },
   {
     // O link do e-mail de confirmação. Sem guarda: quem abre pode já ter sessão

@@ -1,0 +1,193 @@
+"""Carteira de IA: 500 por mês, gasto do plano antes do comprado, reserva e
+devolução nas gerações, 1 crédito por pergunta no chat."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.auth import service as auth
+from app.config import get_settings
+from app.credits import service as credits
+from app.db import SessionLocal
+from app.generation import service as generation
+from app.generation.service import GeneratedCards
+from app.main import app
+from app.models import AiCreditEntry, Deck, User
+from app.sync import service as sync
+
+client = TestClient(app)
+NOW = datetime(2026, 11, 20, 15, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def beta(monkeypatch):
+    monkeypatch.setattr(get_settings(), "beta_unlimited_generation", True)
+
+
+def member() -> tuple[str, dict]:
+    with SessionLocal() as session:
+        pair = auth.register_device(
+            session, device_id=str(uuid.uuid4()), platform="android", attested=True
+        )
+        user_id, _ = auth.verify_access_token(pair.access_token)
+        session.get(User, user_id).email = f"{uuid.uuid4().hex[:10]}@example.com"
+        sync.push(
+            session,
+            user_id,
+            "decks",
+            [
+                {
+                    "id": str(uuid.uuid4()),
+                    "name": "Inglês",
+                    "updated_at": NOW,
+                    "device_id": str(uuid.uuid4()),
+                    "origin": "own",
+                    "version": 1,
+                }
+            ],
+        )
+        session.commit()
+    return user_id, {"Authorization": f"Bearer {pair.access_token}"}
+
+
+def deck_of(user_id: str) -> str:
+    with SessionLocal() as session:
+        return session.execute(select(Deck.id).where(Deck.user_id == user_id)).scalar_one()
+
+
+def cards(n: int) -> GeneratedCards:
+    return GeneratedCards(
+        status="ok",
+        cards=[{"front": f"Pergunta {i}?", "back": f"Resposta {i}.", "tags": []} for i in range(n)],
+        tokens_in=1,
+        tokens_out=1,
+        cache_read=0,
+        cache_write=0,
+    )
+
+
+def test_a_new_month_starts_with_500():
+    user_id, headers = member()
+    body = client.get("/v1/credits", headers=headers).json()
+    assert body["has_plan"] is True
+    assert (body["plan_total"], body["plan_left"], body["extra_left"]) == (500, 500, 0)
+    assert body["costs"] == {"per_card": 1, "pages_per_credit": 10, "per_question": 1}
+    assert {p["product"] for p in body["packs"]} == {"pack_200", "pack_500"}
+
+
+def test_a_generation_reserves_then_charges_what_came_out():
+    user_id, _ = member()
+    with SessionLocal() as session:
+        job = generation.enqueue(
+            session,
+            user_id,
+            source_type="topic",
+            target_deck_id=deck_of(user_id),
+            requested_count=12,
+            topic="Phrasal verbs",
+            now=NOW,
+        )
+        session.commit()
+        assert credits.wallet(session, user_id, NOW).plan_left == 488  # 12 reservados
+        generation.complete(session, job.id, cards(9), now=NOW)
+        session.commit()
+        assert credits.wallet(session, user_id, NOW).plan_left == 491  # só 9 cobrados
+
+
+def test_a_failed_generation_costs_nothing():
+    user_id, _ = member()
+    with SessionLocal() as session:
+        job = generation.enqueue(
+            session,
+            user_id,
+            source_type="pdf",
+            target_deck_id=deck_of(user_id),
+            requested_count=20,
+            upload_key="uploads/x/y",
+            now=NOW,
+        )
+        session.commit()
+        assert credits.wallet(session, user_id, NOW).plan_left == 500 - 20 - 10
+        generation.fail(session, job.id, "material_insufficient", now=NOW)
+        session.commit()
+        assert credits.wallet(session, user_id, NOW).plan_left == 500
+
+
+def test_pdf_pages_cost_one_credit_per_ten():
+    user_id, _ = member()
+    with SessionLocal() as session:
+        job = generation.enqueue(
+            session,
+            user_id,
+            source_type="pdf",
+            target_deck_id=deck_of(user_id),
+            requested_count=12,
+            upload_key="uploads/x/y",
+            now=NOW,
+        )
+        generation.note_pages(session, job.id, 23)
+        generation.complete(session, job.id, cards(12), now=NOW)
+        session.commit()
+        assert credits.wallet(session, user_id, NOW).plan_left == 500 - 12 - 3
+
+
+def test_spends_the_plan_first_then_bought_credits_and_pauses_when_empty():
+    user_id, _ = member()
+    with SessionLocal() as session:
+        credits.grant_extra(session, user_id, 200, ref="pay-1", note="+200", at=NOW)
+        credits.hold(session, user_id, 650, kind="generation", ref="big", note="x", at=NOW)
+        credits.settle(session, user_id, "big", 650, at=NOW)
+        session.commit()
+        w = credits.wallet(session, user_id, NOW)
+        assert (w.plan_left, w.extra_left, w.total_left) == (0, 50, 50)
+        with pytest.raises(credits.CreditsExhausted):
+            credits.hold(session, user_id, 60, kind="generation", ref="too-big", note="x", at=NOW)
+        # O mesmo pagamento avisado de novo não credita duas vezes.
+        assert credits.grant_extra(session, user_id, 200, ref="pay-1", note="+200", at=NOW) is False
+
+
+def test_the_plan_renews_on_the_first_bought_credits_stay():
+    user_id, _ = member()
+    with SessionLocal() as session:
+        credits.grant_extra(session, user_id, 100, ref="pay-2", note="+100", at=NOW)
+        credits.hold(session, user_id, 550, kind="generation", ref="r", note="x", at=NOW)
+        credits.settle(session, user_id, "r", 550, at=NOW)
+        session.commit()
+        next_month = datetime(2026, 12, 1, 12, tzinfo=UTC)
+        w = credits.wallet(session, user_id, next_month)
+        assert (w.plan_left, w.extra_left) == (500, 50)
+
+
+def test_the_generation_endpoint_answers_402_without_credits():
+    user_id, headers = member()
+    with SessionLocal() as session:
+        credits.hold(session, user_id, 500, kind="generation", ref="all", note="x")
+        session.commit()
+    r = client.post(
+        "/v1/generation/jobs",
+        headers=headers,
+        json={
+            "source_type": "topic",
+            "target_deck_id": deck_of(user_id),
+            "topic": "Inglês",
+            "requested_count": 12,
+        },
+    )
+    assert r.status_code == 402
+    assert r.json()["detail"]["code"] == "ai_credits_exhausted"
+    with SessionLocal() as session:
+        assert (
+            session.execute(
+                select(AiCreditEntry).where(
+                    AiCreditEntry.user_id == user_id, AiCreditEntry.ref == "all"
+                )
+            )
+            .scalars()
+            .first()
+            is not None
+        )

@@ -1,0 +1,211 @@
+:host {
+  display: block;
+  max-width: 720px;
+}
+h1 {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+h2 {
+  font-size: 18px;
+  font-family: var(--mn-font-ui);
+  letter-spacing: 0;
+  margin: 0 0 12px;
+}
+.lede {
+  margin: 0 0 24px;
+  color: var(--mn-text-muted);
+  font-size: 15px;
+}
+.eyebrow {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mn-text-faint);
+}
+
+/* O saldo: um número grande, como o "Vencendo agora" de Hoje. */
+.balance {
+  padding: 26px 28px;
+  border: 1px solid var(--mn-line);
+  border-radius: var(--mn-radius-lg);
+  background: var(--mn-surface-raised);
+  margin-bottom: 28px;
+}
+.total {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 6px 0 18px;
+}
+.total .n {
+  font-family: var(--mn-font-display);
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.total .unit {
+  font-size: 17px;
+  color: var(--mn-text-muted);
+}
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mn-surface-soft);
+  overflow: hidden;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mn-ai);
+}
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--mn-text-muted);
+}
+.split strong {
+  color: var(--mn-text);
+}
+.empty {
+  margin: 16px 0 0;
+  padding: 11px 14px;
+  border-radius: var(--mn-radius);
+  background: var(--mn-again-bg);
+  color: var(--mn-again);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.block {
+  margin-bottom: 30px;
+}
+.note {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--mn-text-muted);
+}
+.costs,
+.history {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-top: 1px solid var(--mn-line);
+}
+.costs li,
+.history li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--mn-line);
+  font-size: 14.5px;
+}
+.costs b {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.history .when {
+  flex: none;
+  width: 92px;
+  font-size: 12px;
+  color: var(--mn-text-faint);
+}
+.history .what {
+  flex: 1;
+  min-width: 0;
+}
+.history em {
+  font-style: normal;
+  color: var(--mn-text-muted);
+}
+.history .pending {
+  color: var(--mn-highlight);
+}
+.history b {
+  flex: none;
+  font-family: var(--mn-font-mono);
+  font-weight: 500;
+}
+.history b.plus {
+  color: var(--mn-good);
+}
+
+.packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.pack {
+  padding: 18px;
+  border: 1px solid var(--mn-line);
+  border-radius: var(--mn-radius-lg);
+  background: var(--mn-surface-raised);
+}
+.pack .credits {
+  margin: 0;
+  font-family: var(--mn-font-display);
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+.pack .price {
+  margin: 2px 0 14px;
+  color: var(--mn-text-muted);
+}
+button {
+  width: 100%;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: var(--mn-radius-pill);
+  background: var(--mn-accent);
+  color: var(--mn-text-on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: var(--mn-accent-hover);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.secondary {
+  background: transparent;
+  color: var(--mn-text);
+  border: 1px solid var(--mn-line-strong);
+}
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.plan-actions button {
+  width: auto;
+}
+
+.banner,
+.problem {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border-radius: var(--mn-radius);
+  font-size: 14.5px;
+  background: var(--mn-highlight-soft);
+  color: var(--mn-highlight);
+}
+.banner.ok {
+  background: var(--mn-good-bg);
+  color: var(--mn-good);
+}
+.problem {
+  background: var(--mn-again-bg);
+  color: var(--mn-again);
+}

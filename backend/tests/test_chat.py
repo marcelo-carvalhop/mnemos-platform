@@ -68,6 +68,8 @@ def fake(monkeypatch) -> FakeClient:
     client = FakeClient()
     monkeypatch.setattr(chat_model, "client_for", lambda _key: client)
     monkeypatch.setattr(get_settings(), "anthropic_api_key", "test-key-not-real")
+    # O chat é do plano com IA; no beta toda conta com e-mail o tem.
+    monkeypatch.setattr(get_settings(), "beta_unlimited_generation", True)
     limits.limiter.reset()
     yield client
     limits.limiter.reset()

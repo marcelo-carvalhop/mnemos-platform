@@ -171,6 +171,39 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     });
   }
 
+  Future<void> _forgot() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() {
+        _notice = null;
+        _problem = 'Digite o e-mail da sua conta e toque de novo em "Esqueci minha senha".';
+      });
+      return;
+    }
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _notice = null;
+      _problem = null;
+    });
+    try {
+      await ref.read(authApiProvider).forgotPassword(email);
+      setState(
+        () => _notice =
+            'Se existir uma conta com $email, mandamos um link para criar uma senha nova. '
+            'Ele vale por 1 hora.',
+      );
+    } on Offline {
+      setState(() => _problem = 'Sem conexão com o servidor. Tente de novo.');
+    } on Object {
+      setState(
+        () => _problem = 'Não consegui mandar agora. Tente em um minuto.',
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _resend() async {
     final email = _email.text.trim();
     if (!email.contains('@') || _busy) return;
@@ -291,7 +324,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             ? (_inviteRequired
                   ? 'O Mnemos está aberto só para convidados. Use o código que você recebeu.'
                   : 'Seus cards e seu histórico, em qualquer aparelho.')
-            : 'Continue de onde parou, em qualquer superfície.',
+            : 'Continue de onde parou, em qualquer aparelho.',
         style: MnemosText.bodyLong.copyWith(
           fontSize: 15,
           color: MnemosColors.muted,
@@ -326,6 +359,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         ],
         onSubmitted: (_) => _submit(),
       ),
+      if (!creating)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _busy ? null : _forgot,
+            child: const Text('Esqueci minha senha'),
+          ),
+        ),
       const SizedBox(height: 20),
       if (_problem != null) ...[
         _Note(_problem!, problem: true),

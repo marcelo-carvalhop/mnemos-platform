@@ -292,7 +292,7 @@ export class Device {
       );
       this.code.set('');
       this.pairNotice.set(
-        'Pronto. O terminal termina de conectar sozinho em alguns segundos; escolha abaixo os baralhos que vão para ele.',
+        'Pronto. O terminal termina de conectar sozinho em alguns segundos. Escolha abaixo os baralhos que vão para ele.',
       );
       await this.load();
       // O terminal só aparece depois de buscar a credencial: dá a ele um

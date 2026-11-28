@@ -1,0 +1,95 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { toFailure } from './api';
+import { API_BASE_URL } from './config';
+
+export interface CreditLine {
+  at: string;
+  note: string;
+  kind: 'generation' | 'chat' | 'purchase' | string;
+  amount: number;
+  pending: boolean;
+}
+
+export interface CreditPack {
+  product: 'pack_200' | 'pack_500';
+  credits: number;
+  price_cents: number;
+  label: string;
+}
+
+export interface Wallet {
+  has_plan: boolean;
+  plan_total: number;
+  plan_used: number;
+  plan_left: number;
+  extra_left: number;
+  total_left: number;
+  renews_on: string;
+  plan_until: string | null;
+  costs: { per_card: number; pages_per_credit: number; per_question: number };
+  packs: CreditPack[];
+  plan_price_cents: number;
+  pix: boolean;
+  history: CreditLine[];
+}
+
+export type Product = 'plan' | 'plan_month' | 'pack_200' | 'pack_500';
+
+/**
+ * A carteira de IA: saldo, preços e extrato, e o caminho para comprar.
+ *
+ * O saldo mora num sinal só, que a barra lateral, Criar e o chat leem; quem
+ * gasta créditos chama `refresh()` depois, e todo mundo vê o número novo.
+ */
+@Injectable({ providedIn: 'root' })
+export class Credits {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = inject(API_BASE_URL);
+
+  readonly wallet = signal<Wallet | null>(null);
+
+  async refresh(): Promise<Wallet | null> {
+    try {
+      const w = await firstValueFrom(this.http.get<Wallet>(`${this.baseUrl}/v1/credits`));
+      this.wallet.set(w);
+      return w;
+    } catch {
+      return this.wallet();
+    }
+  }
+
+  /** Cria o pagamento no Asaas e devolve o link da página dele. */
+  async checkout(product: Product): Promise<{ id: string; link: string }> {
+    try {
+      return await firstValueFrom(
+        this.http.post<{ id: string; link: string }>(`${this.baseUrl}/v1/payments/checkout`, {
+          product,
+        }),
+      );
+    } catch (e) {
+      throw toFailure(e);
+    }
+  }
+
+  async checkoutStatus(id: string): Promise<{ status: string; product: string; credits: number }> {
+    return firstValueFrom(
+      this.http.get<{ status: string; product: string; credits: number }>(
+        `${this.baseUrl}/v1/payments/checkout/${id}`,
+      ),
+    );
+  }
+}
+
+/** "R$ 9,90". */
+export function brl(cents: number): string {
+  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+/** Até quantos créditos uma geração pode custar (o que fica reservado). */
+export function generationEstimate(source: string, cards: number): number {
+  if (source === 'pdf') return cards + 10;
+  if (source === 'photo') return cards + 1;
+  return cards;
+}

@@ -25,6 +25,8 @@ dependencies = [
     "regex>=2024.11",
     # Briefing e geração: ler o sumário e recortar as páginas escolhidas.
     "pypdf>=5.1",
+    # Pagamentos: a API do Asaas.
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]

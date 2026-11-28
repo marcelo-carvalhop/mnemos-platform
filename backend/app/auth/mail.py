@@ -71,6 +71,59 @@ def _message(to: str, link: str) -> EmailMessage:
     return msg
 
 
+def reset_link(token: str) -> str:
+    base = get_settings().public_web_url.rstrip("/")
+    return f"{base}/redefinir-senha?token={quote(token)}"
+
+
+_RESET_HTML = (
+    f'<div style="{_WRAP}">'
+    '<p style="font-size:20px;font-weight:600;margin:0 0 16px">Criar uma senha nova</p>'
+    '<p style="font-size:15px;line-height:1.55;margin:0 0 24px">'
+    "Recebemos um pedido para trocar a senha da sua conta no Mnemos.</p>"
+    f'<p style="margin:0 0 28px"><a href="{{link}}" style="{_BUTTON}">Criar senha nova</a></p>'
+    '<p style="font-size:13px;line-height:1.5;color:#6b665e;margin:0">'
+    "O link vale por 1 hora e funciona uma vez só. Se não foi você que pediu, "
+    "ignore este e-mail: sua senha continua a mesma.</p>"
+    "</div>"
+)
+
+
+def _reset_message(to: str, link: str) -> EmailMessage:
+    msg = EmailMessage()
+    msg["Subject"] = "Sua senha nova no Mnemos"
+    msg["From"] = sender()
+    msg["To"] = to
+    msg.set_content(
+        "Olá!\n\n"
+        "Recebemos um pedido para trocar a senha da sua conta no Mnemos.\n"
+        "Para criar uma senha nova, abra o link abaixo:\n\n"
+        f"{link}\n\n"
+        "O link vale por 1 hora e funciona uma vez só. Se não foi você que pediu, "
+        "ignore este e-mail: sua senha continua a mesma.\n"
+    )
+    msg.add_alternative(_RESET_HTML.format(link=link), subtype="html")
+    return msg
+
+
+def send_password_reset(to: str, token: str) -> None:
+    """Background task, like the confirmation email."""
+    settings = get_settings()
+    link = reset_link(token)
+    if not settings.smtp_host:
+        log.warning("SMTP not configured; password reset link for %s: %s", to, link)
+        return
+    try:
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20) as smtp:
+            smtp.starttls()
+            if settings.smtp_user:
+                smtp.login(settings.smtp_user, settings.smtp_password)
+            smtp.send_message(_reset_message(to, link))
+        log.info("password reset email sent to %s", to)
+    except (smtplib.SMTPException, OSError):
+        log.exception("could not send the password reset email to %s", to)
+
+
 def send_verification(to: str, token: str) -> None:
     """Runs after the response (a background task): a slow or failing SMTP
     server must not turn a successful signup into an error. Failures are

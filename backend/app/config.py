@@ -99,6 +99,17 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     mail_from: str = ""
 
+    # Pagamentos (Asaas). Sem chave, comprar responde 503 e nada é cobrado.
+    # ASAAS_BASE_URL aponta para o sandbox até a hora de cobrar de verdade.
+    # ASAAS_WEBHOOK_TOKEN é o que o Asaas manda em `asaas-access-token` nos
+    # avisos; sem ele, os avisos são recusados.
+    asaas_api_key: str = ""
+    asaas_base_url: str = "https://api-sandbox.asaas.com/v3"
+    asaas_webhook_token: str = ""
+    # Pix só funciona com uma chave Pix cadastrada na conta Asaas; sem ela o
+    # checkout que oferece Pix é recusado. Desligado, tudo vai no cartão.
+    asaas_pix: bool = True
+
     @property
     def invite_only(self) -> bool:
         return self.require_invite or any(code.strip() for code in self.invite_code.split(","))

@@ -27,7 +27,13 @@ export class ApiError extends Error {
 
   /** §7.7 — o paywall, não um erro. */
   get isQuotaExhausted(): boolean {
+    if (this.isOutOfCredits) return false;
     return this.status === 402 || this.code === 'quota_exhausted';
+  }
+
+  /** Carteira de IA vazia (ou sem plano com IA): mostra a carteira, não o paywall. */
+  get isOutOfCredits(): boolean {
+    return this.code === 'ai_credits_exhausted' || this.code === 'ai_plan_required';
   }
 
   /** Vale tentar de novo: o servidor tropeçou, o pedido não estava errado. */
@@ -54,12 +60,19 @@ export function toFailure(error: unknown): Offline | ApiError {
 
   const body = error.error as { detail?: unknown; error_code?: unknown; code?: unknown } | null;
   const detail = typeof body?.detail === 'string' ? body.detail : null;
+  // Algumas recusas trazem um objeto em `detail` ({code, needed, available}).
+  const nested =
+    body?.detail && typeof body.detail === 'object'
+      ? (body.detail as { code?: unknown }).code
+      : undefined;
   const code =
     typeof body?.error_code === 'string'
       ? body.error_code
       : typeof body?.code === 'string'
         ? body.code
-        : null;
+        : typeof nested === 'string'
+          ? nested
+          : null;
 
   return new ApiError(error.status, code, detail);
 }

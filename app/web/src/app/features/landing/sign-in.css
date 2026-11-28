@@ -343,3 +343,15 @@ small {
 .consent a {
   color: var(--mn-highlight);
 }
+
+.forgot {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mn-highlight);
+  text-decoration: none;
+}
+.forgot:hover {
+  text-decoration: underline;
+}

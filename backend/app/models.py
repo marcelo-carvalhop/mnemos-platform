@@ -60,6 +60,15 @@ class User(Base):
     email_verification_sent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # "Esqueci minha senha": the hash of the one outstanding reset link, like
+    # the confirmation link above. Single use; a new request replaces it.
+    password_reset_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    password_reset_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Plano com IA pago: vale até esta data (cada pagamento da assinatura
+    # empurra para frente). No beta toda conta com e-mail já tem o plano.
+    ai_plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -435,6 +444,8 @@ class GenerationJob(Base):
     # §7.7 — recorded per job even though v1 enforces by count. A whiteboard
     # photo can cost ten times a topic prompt, and without the real figures
     # repricing is guesswork plus a migration.
+    # Páginas de PDF ou foto lidas: entram no custo em créditos (1 a cada 10).
+    pages_read: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tokens_in: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tokens_out: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
@@ -560,3 +571,67 @@ class TerminalPairing(Base):
     # from another account: the hardware is in their hands. Without that proof
     # (a device_id typed by someone else), another account's terminal stays put.
     takeover_allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class AiCreditEntry(Base):
+    """Uma linha do extrato da carteira de IA (app/credits/service.py).
+
+    ``delta`` negativo é gasto, positivo é crédito comprado. ``source`` diz de
+    onde saiu: ``plan`` (os créditos do mês, com ``period_key`` YYYY-MM) ou
+    ``extra`` (comprados, sem validade). ``state``: ``held`` enquanto a
+    geração roda, ``final`` quando cobrada, ``void`` quando desfeita.
+    """
+
+    __tablename__ = "ai_credit_entries"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), nullable=False)
+    source: Mapped[str] = mapped_column(String(8), nullable=False)
+    period_key: Mapped[str] = mapped_column(String(7), nullable=False, default="")
+    delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    ref: Mapped[str] = mapped_column(String(80), nullable=False)
+    note: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    state: Mapped[str] = mapped_column(String(8), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        Index("ix_ai_credit_entries_user", "user_id", "source", "period_key"),
+        Index("ix_ai_credit_entries_ref", "user_id", "ref"),
+    )
+
+
+class PaymentCheckout(Base):
+    """Um pagamento iniciado no Mnemos e concluído na página do Asaas.
+
+    O plano (assinatura mensal) ou um pacote de créditos. ``status`` vai de
+    ``pending`` a ``paid`` quando o Asaas avisa (webhook); nada é liberado só
+    porque a pessoa voltou para o site.
+    """
+
+    __tablename__ = "payment_checkouts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), nullable=False)
+    product: Mapped[str] = mapped_column(String(20), nullable=False)
+    value_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    credits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    provider_checkout_id: Mapped[str | None] = mapped_column(String(80), nullable=True, unique=True)
+    provider_customer_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    link: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (Index("ix_payment_checkouts_user", "user_id", "created_at"),)
+
+
+class PaymentEvent(Base):
+    """Avisos do Asaas já processados. Ele entrega "pelo menos uma vez": o
+    mesmo evento pode chegar de novo e não pode creditar duas vezes."""
+
+    __tablename__ = "payment_events"
+
+    id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    event: Mapped[str] = mapped_column(String(40), nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

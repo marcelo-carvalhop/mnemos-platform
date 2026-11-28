@@ -85,6 +85,16 @@ export function chatFailure(error: unknown): ChatFailure {
   }
   if (error instanceof ApiError) {
     const code = error.code ?? error.detail;
+    if (code === 'ai_credits_exhausted') {
+      return {
+        message:
+          'Seus créditos de IA acabaram. Compre mais na Carteira de IA ou espere a renovação no dia 1º.',
+        canRetry: false,
+      };
+    }
+    if (code === 'ai_plan_required') {
+      return { message: 'O chat com IA faz parte do plano com IA.', canRetry: false };
+    }
     if (code === 'chat_daily_limit') {
       return {
         message: 'Você chegou ao limite de perguntas de hoje. Volte amanhã.',

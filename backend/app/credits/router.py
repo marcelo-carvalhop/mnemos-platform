@@ -1,0 +1,98 @@
+"""A carteira de IA vista pelo cliente: saldo, preços, pacotes e extrato."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from app.config import get_settings
+from app.credits import service
+from app.deps import CurrentUser, DbSession
+from app.payments.products import PRODUCTS
+
+router = APIRouter(prefix="/v1/credits", tags=["credits"])
+
+
+class CreditCosts(BaseModel):
+    per_card: int = 1
+    pages_per_credit: int = service.PAGES_PER_CREDIT
+    per_question: int = service.CHAT_COST
+
+
+class CreditPack(BaseModel):
+    product: str
+    credits: int
+    price_cents: int
+    label: str
+
+
+class CreditLine(BaseModel):
+    at: datetime
+    note: str
+    kind: str
+    amount: int
+    pending: bool
+
+
+class WalletResponse(BaseModel):
+    has_plan: bool
+    plan_total: int
+    plan_used: int
+    plan_left: int
+    extra_left: int
+    total_left: int
+    renews_on: date
+    plan_until: datetime | None = None
+    costs: CreditCosts = CreditCosts()
+    packs: list[CreditPack]
+    plan_price_cents: int
+    pix: bool
+    history: list[CreditLine]
+
+
+@router.get(
+    "",
+    operation_id="getCreditWallet",
+    response_model=WalletResponse,
+    summary="The AI credit wallet: balance, prices and recent activity",
+)
+def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
+    w = service.wallet(session, user_id)
+    # As duas linhas de um mesmo uso (plano + comprados) viram uma no extrato.
+    grouped: dict[str, CreditLine] = {}
+    for entry in service.history(session, user_id, limit=80):
+        key = f"{entry.kind}:{entry.ref}"
+        line = grouped.get(key)
+        if line is None:
+            grouped[key] = CreditLine(
+                at=entry.created_at,
+                note=entry.note,
+                kind=entry.kind,
+                amount=entry.delta,
+                pending=entry.state == "held",
+            )
+        else:
+            line.amount += entry.delta
+    from app.models import User
+
+    user = session.get(User, user_id)
+    return WalletResponse(
+        has_plan=w.has_plan,
+        plan_total=w.plan_total,
+        plan_used=w.plan_used,
+        plan_left=w.plan_left,
+        extra_left=w.extra_left,
+        total_left=w.total_left,
+        renews_on=w.renews_on,
+        plan_until=user.ai_plan_until if user else None,
+        packs=[
+            CreditPack(product=p.key, credits=p.credits, price_cents=p.price_cents, label=p.label)
+            for p in PRODUCTS.values()
+            if p.credits
+        ],
+        plan_price_cents=PRODUCTS["plan"].price_cents,
+        pix=get_settings().asaas_pix,
+        history=list(grouped.values())[:40],
+    )

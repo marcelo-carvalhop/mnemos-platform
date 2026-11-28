@@ -112,6 +112,20 @@ class ResendVerificationResponse(BaseModel):
     status: Literal["sent_if_pending"] = "sent_if_pending"
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    status: Literal["sent_if_registered"] = "sent_if_registered"
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
+    device_id: str
+
+
 def _as_response(pair: service.TokenPair) -> TokenResponse:
     return TokenResponse(
         access_token=pair.access_token,
@@ -267,6 +281,41 @@ def verify_email(body: VerifyEmailRequest, session: DbSession) -> VerifyEmailRes
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     session.commit()
     return VerifyEmailResponse(email=email, tokens=_as_response(pair) if pair else None)
+
+
+@router.post(
+    "/forgot-password",
+    operation_id="forgotPassword",
+    response_model=ForgotPasswordResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Email a link to set a new password",
+)
+def forgot_password(
+    body: ForgotPasswordRequest, session: DbSession, background: BackgroundTasks
+) -> ForgotPasswordResponse:
+    """The same answer whether or not the address has an account."""
+    token = service.request_password_reset(session, email=body.email)
+    session.commit()
+    if token is not None:
+        background.add_task(mail.send_password_reset, str(body.email).strip().lower(), token)
+    return ForgotPasswordResponse()
+
+
+@router.post(
+    "/reset-password",
+    operation_id="resetPassword",
+    response_model=TokenResponse,
+    summary="Set a new password from the emailed link",
+)
+def reset_password(body: ResetPasswordRequest, session: DbSession) -> TokenResponse:
+    try:
+        pair = service.reset_password(
+            session, token=body.token, password=body.password, device_id=body.device_id
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    session.commit()
+    return _as_response(pair)
 
 
 @router.post(

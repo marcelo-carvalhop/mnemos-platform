@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -73,6 +73,8 @@ VERIFICATION_TTL = timedelta(days=7)
 # Asking for the link again sooner than this sends nothing: a button pressed
 # five times should not be five emails.
 RESEND_INTERVAL = timedelta(seconds=60)
+# A reset link is a key to the account: short-lived, single use.
+PASSWORD_RESET_TTL = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -478,6 +480,69 @@ def verify_email(
     session.flush()
     pair = _issue_pair(session, user.id, device_id, now) if device_id else None
     return user.email, pair
+
+
+def request_password_reset(
+    session: Session, *, email: str, now: datetime | None = None
+) -> str | None:
+    """A reset token for a registered address, or None.
+
+    The caller answers the same either way, so the form does not reveal who
+    has an account. A request within a minute of the previous one is ignored
+    (a double tap, or someone filling another person's inbox).
+    """
+    now = now or datetime.now(UTC)
+    user = session.execute(
+        select(User).where(User.email == email.strip().lower())
+    ).scalar_one_or_none()
+    if user is None or user.email is None:
+        return None
+    sent = user.password_reset_sent_at
+    if sent is not None and now - sent < RESEND_INTERVAL:
+        return None
+    token = secrets.token_urlsafe(32)
+    user.password_reset_hash = _hash_token(token)
+    user.password_reset_sent_at = now
+    session.flush()
+    return token
+
+
+def reset_password(
+    session: Session,
+    *,
+    token: str,
+    password: str,
+    device_id: str,
+    now: datetime | None = None,
+) -> TokenPair:
+    """Sets the new password and signs this device in.
+
+    Every other session of the account ends: whoever asked for the reset may
+    be doing it because someone else got in. The link also proves the inbox,
+    so an unconfirmed address counts as confirmed from here on.
+    """
+    now = now or datetime.now(UTC)
+    user = session.execute(
+        select(User).where(User.password_reset_hash == _hash_token(token))
+    ).scalar_one_or_none()
+    if user is None or user.email is None:
+        raise AuthError("invalid or already used link")
+    sent = user.password_reset_sent_at
+    if sent is None or sent + PASSWORD_RESET_TTL <= now:
+        raise AuthError("link expired")
+
+    user.password_hash = hash_password(password)
+    user.password_reset_hash = None
+    user.password_reset_sent_at = None
+    if user.email_verified_at is None:
+        user.email_verified_at = now
+    session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked.is_(False))
+        .values(revoked=True)
+    )
+    session.flush()
+    return _issue_pair(session, user.id, device_id, now)
 
 
 def resend_verification(

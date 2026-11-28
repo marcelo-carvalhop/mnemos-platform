@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TOPIC_MAX_CHARS } from '../../core/contract.g';
 import { failureForCode, failureForError } from '../../core/error-copy';
 import { type Briefing, Generation } from '../../core/generation';
+import { Credits, generationEstimate } from '../../core/credits';
 import { Store } from '../../core/store';
 import { Sync } from '../../core/sync';
 import { BriefingTalk, type BriefingChoice } from './briefing';
@@ -229,7 +230,12 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
         </div>
 
         @if (problem(); as message) {
-          <p class="problem" role="status">{{ message }}</p>
+          <p class="problem" role="status">
+            {{ message }}
+            @if (needsCredits()) {
+              <a class="to-wallet" routerLink="/carteira">Abrir a Carteira de IA</a>
+            }
+          </p>
         }
 
         <div class="actions">
@@ -251,7 +257,7 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
           <button class="secondary" type="button" (click)="writeByHand()">Escrever eu mesmo</button>
         </div>
         <p class="foot">
-          {{ ready() ? 'Nada vira card sem você aprovar, um por vez.' : missing() }}
+          {{ ready() ? costLine() : missing() }}
         </p>
       </div>
 
@@ -326,6 +332,7 @@ export class Create {
   ];
 
   private readonly generation = inject(Generation);
+  private readonly credits = inject(Credits);
   private readonly store = inject(Store);
   private readonly sync = inject(Sync);
   private readonly router = inject(Router);
@@ -395,7 +402,7 @@ export class Create {
     () =>
       ({
         topic: 'Descreva o assunto. Quanto mais estreito o recorte, melhores os cards.',
-        text: 'Os cards saem do que está escrito aqui — o Mnemos extrai, não inventa.',
+        text: 'Os cards saem só do que está escrito aqui. O Mnemos não inventa nada.',
         pdf: 'Uma apostila, um artigo, um capítulo. Os cards saem do conteúdo do arquivo.',
         photo: 'Uma página do caderno ou do livro. Texto nítido e página plana lêem melhor.',
       })[this.source()],
@@ -479,9 +486,25 @@ export class Create {
 
   /** "beta": gerações sem cota para quem tem conta, enquanto o beta durar. */
   protected readonly plan = signal<string | null>(null);
+  protected readonly needsCredits = signal(false);
+
+  /** Quanto esta geração pode usar, para ninguém ser surpreendido. */
+  protected readonly costLine = computed(() => {
+    const w = this.credits.wallet();
+    const most = generationEstimate(this.source(), this.count());
+    const base = 'Nada vira card sem você aprovar, um por vez.';
+    if (!w || !w.has_plan) return base;
+    const left = w.total_left;
+    return left < most
+      ? `Usa até ${most} créditos de IA, e você tem ${left}. Gere menos cards ou compre mais na carteira.`
+      : `Usa até ${most} créditos de IA (você tem ${left}). ${base}`;
+  });
 
   protected readonly quotaLine = computed(() => {
-    if (this.plan() === 'beta') return 'Gerações ilimitadas no beta';
+    if (this.plan() === 'beta') {
+      const w = this.credits.wallet();
+      return w ? `${w.total_left} créditos de IA` : 'Plano com IA no beta';
+    }
     const left = this.remaining();
     // Offline a resposta honesta é "não sei", e o app não pode chutar a favor
     // nem contra a pessoa.
@@ -492,6 +515,7 @@ export class Create {
 
   constructor() {
     void this.loadQuota();
+    void this.credits.refresh();
   }
 
   private async loadQuota(): Promise<void> {
@@ -721,9 +745,10 @@ export class Create {
       // O baralho **fica**. Apagar o trabalho de alguém porque o servidor disse
       // 402 seria punir a pessoa por uma decisão comercial nossa, e escrever
       // cards à mão nele continua livre.
+      this.needsCredits.set(!!failure.needsCredits);
       this.problem.set(
-        failure.showsPaywall
-          ? `${failure.title}. O baralho "${name}" foi criado — você pode escrever os cards à mão.`
+        failure.showsPaywall || failure.needsCredits
+          ? `${failure.title}. O baralho "${name}" foi criado, e você pode escrever os cards à mão.`
           : `${failure.title}. ${failure.detail}`,
       );
       if (failure.showsPaywall) this.remaining.set(0);

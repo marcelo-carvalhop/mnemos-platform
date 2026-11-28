@@ -54,9 +54,10 @@ def run_one(session: Session, client: object) -> str | None:
 
     logger.info("job %s claimed (%s)", job_id, source_type)
 
+    meta: dict = {}
     try:
         content = _build_content(
-            source_type, upload_key, topic, level, requested, focus, page_ranges
+            source_type, upload_key, topic, level, requested, focus, page_ranges, meta=meta
         )
     except pdf_tools.TooManyPages as exc:
         logger.warning("job %s: too many pages: %s", job_id, exc)
@@ -77,6 +78,7 @@ def run_one(session: Session, client: object) -> str | None:
         session.commit()
         return job_id
 
+    service.note_pages(session, job_id, meta.get("pages"))
     service.advance(session, job_id, "generating")
     session.commit()
 
@@ -114,6 +116,7 @@ def _build_content(
     requested_count: int,
     focus: str | None = None,
     page_ranges: list[tuple[int, int]] | None = None,
+    meta: dict | None = None,
 ) -> list[dict]:
     if source_type == "topic":
         return model_api.build_content(level=level, requested_count=requested_count, topic=topic)
@@ -133,6 +136,8 @@ def _build_content(
         reading = sum(end - start + 1 for start, end in ranges) if ranges else info.page_count
         if reading > pdf_tools.MAX_GENERATION_PAGES:
             raise pdf_tools.TooManyPages(f"{reading} pages")
+        if meta is not None:
+            meta["pages"] = reading
         if ranges and ranges != [(1, info.page_count)]:
             # Only the chosen pages go to the model: cheaper, and the cards are
             # about what the person asked for.
@@ -142,6 +147,8 @@ def _build_content(
             level=level, requested_count=requested_count, pdf=data, focus=focus, pages=pages
         )
 
+    if meta is not None:
+        meta["pages"] = 1  # uma foto conta como uma página lida
     return model_api.build_content(
         level=level,
         requested_count=requested_count,

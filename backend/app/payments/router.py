@@ -1,0 +1,100 @@
+"""Comprar o plano com IA ou créditos avulsos. Regras em ``service.py``."""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Header, HTTPException, Request, status
+from pydantic import BaseModel
+
+from app.deps import CurrentUser, DbSession
+from app.payments import service
+
+router = APIRouter(prefix="/v1/payments", tags=["payments"])
+log = logging.getLogger("app.payments")
+
+
+class CheckoutRequest(BaseModel):
+    product: Literal["plan", "plan_month", "pack_200", "pack_500"]
+
+
+class CheckoutResponse(BaseModel):
+    id: str
+    link: str
+
+
+class CheckoutStatusResponse(BaseModel):
+    id: str
+    product: str
+    status: str
+    credits: int
+    paid_at: datetime | None = None
+
+
+class WebhookResponse(BaseModel):
+    received: bool = True
+
+
+@router.post(
+    "/checkout",
+    operation_id="startCheckout",
+    response_model=CheckoutResponse,
+    summary="Start paying for the AI plan or a credit pack",
+)
+def start_checkout(
+    body: CheckoutRequest, user_id: CurrentUser, session: DbSession
+) -> CheckoutResponse:
+    try:
+        row = service.start_checkout(session, user_id, body.product)
+    except service.PaymentsUnavailable as exc:
+        session.rollback()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payments_unavailable") from exc
+    session.commit()
+    return CheckoutResponse(id=row.id, link=row.link or "")
+
+
+@router.get(
+    "/checkout/{checkout_id}",
+    operation_id="getCheckout",
+    response_model=CheckoutStatusResponse,
+    summary="Whether a checkout was paid yet",
+)
+def get_checkout(
+    checkout_id: str, user_id: CurrentUser, session: DbSession
+) -> CheckoutStatusResponse:
+    row = service.checkout_status(session, user_id, checkout_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "checkout_not_found")
+    return CheckoutStatusResponse(
+        id=row.id, product=row.product, status=row.status, credits=row.credits, paid_at=row.paid_at
+    )
+
+
+@router.post(
+    "/asaas/webhook",
+    operation_id="asaasWebhook",
+    response_model=WebhookResponse,
+    summary="Payment notices from Asaas",
+)
+async def asaas_webhook(
+    request: Request,
+    session: DbSession,
+    asaas_access_token: str | None = Header(default=None),
+) -> WebhookResponse:
+    """Recusa avisos sem o token combinado. Responde 200 a tudo que entende
+    (e ao que ignora): um erro faria o Asaas reenviar e, depois de várias
+    falhas, pausar a fila de avisos."""
+    if not service.token_valid(asaas_access_token):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_webhook_token")
+    try:
+        payload = await request.json()
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_json") from exc
+    outcome = service.handle_event(session, payload if isinstance(payload, dict) else {})
+    session.commit()
+    log.info(
+        "asaas webhook %s: %s", payload.get("event") if isinstance(payload, dict) else "?", outcome
+    )
+    return WebhookResponse()

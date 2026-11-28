@@ -94,6 +94,12 @@ class AuthApi {
   }
 
   /// The same answer for any address, so it reveals nothing.
+  /// "Esqueci minha senha": o servidor manda um link para criar uma senha
+  /// nova, aberto no navegador. A mesma resposta para qualquer e-mail.
+  Future<void> forgotPassword(String email) async {
+    await api.postAnonymous('/v1/auth/forgot-password', body: {'email': email});
+  }
+
   Future<void> resendVerification(String email) async {
     await api.postAnonymous('/v1/auth/resend-verification', body: {'email': email});
   }

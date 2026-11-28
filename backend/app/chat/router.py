@@ -16,6 +16,7 @@ own code in `detail`:
 
 from __future__ import annotations
 
+import secrets
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
@@ -24,6 +25,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.chat import limits
 from app.chat import model as chat_model
 from app.config import get_settings
+from app.credits import service as credits
 from app.deps import CurrentUser, DbSession
 from app.models import User
 
@@ -128,11 +130,37 @@ def chat(body: ChatRequest, user_id: CurrentUser, session: DbSession) -> ChatRes
     )
     messages = [m.model_dump() for m in body.messages]
 
+    # Carteira de IA: 1 crédito por pergunta, reservado antes e devolvido se a
+    # IA não responder. A reserva é gravada antes da chamada ao modelo, para
+    # não segurar o lock da conta enquanto ela pensa.
+    if not credits.has_ai_plan(session, user_id):
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, {"code": "ai_plan_required"})
+    ref = f"chat-{secrets.token_hex(12)}"
+    try:
+        credits.hold(
+            session, user_id, credits.CHAT_COST, kind="chat", ref=ref,
+            note=_chat_note(body.context.deck),
+        )
+    except credits.CreditsExhausted as exc:
+        raise HTTPException(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            {"code": "ai_credits_exhausted", "needed": exc.needed, "available": exc.available},
+        ) from exc
+    session.commit()
+
     try:
         result = chat_model.reply(
             chat_model.client_for(settings.anthropic_api_key), messages, context
         )
     except chat_model.ChatUnavailable as exc:
+        credits.release(session, user_id, ref)
+        session.commit()
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "chat_model_unavailable") from exc
 
+    credits.settle(session, user_id, ref, credits.CHAT_COST)
+    session.commit()
     return ChatResponse(reply=result.text, truncated=result.truncated, refused=result.refused)
+
+
+def _chat_note(deck: str | None) -> str:
+    return f"Pergunta à IA · {deck}" if deck else "Pergunta à IA"

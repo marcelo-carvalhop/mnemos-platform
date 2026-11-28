@@ -66,8 +66,8 @@ import { Sync } from '../../core/sync';
           <li>
             <span class="n">02</span>
             <span
-              ><strong>Um histórico só.</strong> Navegador, celular e terminal de tinta eletrônica
-              com o mesmo cronograma.</span
+              ><strong>Um histórico só.</strong> Navegador, celular e terminal e-ink com o mesmo
+              cronograma.</span
             >
           </li>
           <li>
@@ -124,7 +124,7 @@ import { Sync } from '../../core/sync';
                 ? inviteRequired()
                   ? 'Use o código de convite que você recebeu.'
                   : 'Estude no navegador com o mesmo histórico do celular e do terminal.'
-                : 'Continue de onde parou, em qualquer superfície.'
+                : 'Continue de onde parou, em qualquer aparelho.'
             }}
           </p>
 
@@ -169,6 +169,13 @@ import { Sync } from '../../core/sync';
             />
             @if (creating()) {
               <small>Ao menos 8 caracteres.</small>
+            } @else {
+              <a
+                class="forgot"
+                routerLink="/esqueci-senha"
+                [queryParams]="email().includes('@') ? { email: email().trim() } : {}"
+                >Esqueci minha senha</a
+              >
             }
           </label>
 

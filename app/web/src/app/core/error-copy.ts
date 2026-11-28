@@ -18,7 +18,17 @@ export interface GenerationFailure {
   readonly detail: string;
   readonly canRetry: boolean;
   readonly showsPaywall: boolean;
+  /** Créditos de IA acabaram: a tela oferece a carteira. */
+  readonly needsCredits?: boolean;
 }
+
+const OUT_OF_CREDITS: GenerationFailure = {
+  title: 'Seus créditos de IA acabaram',
+  detail: 'Compre mais na Carteira de IA ou espere a renovação no dia 1º. Estudar continua livre.',
+  canRetry: false,
+  showsPaywall: false,
+  needsCredits: true,
+};
 
 const COPY: Record<ErrorCode, GenerationFailure> = {
   quota_exhausted: {
@@ -117,6 +127,7 @@ export function failureForCode(wire: string | null | undefined): GenerationFailu
 export function failureForError(error: unknown): GenerationFailure {
   if (error instanceof Offline) return COPY.network_unavailable;
   if (error instanceof ApiError) {
+    if (error.isOutOfCredits) return OUT_OF_CREDITS;
     if (error.isQuotaExhausted) return COPY.quota_exhausted;
     if (error.isTransient) return COPY.network_unavailable;
     return failureForCode(error.code);

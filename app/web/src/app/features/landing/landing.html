@@ -18,7 +18,7 @@
     </a>
     <div class="nav-links">
       <a href="#como-funciona">Como funciona</a>
-      <a href="#superficies">Superfícies</a>
+      <a href="#superficies">Aparelhos</a>
       <a href="#para-quem">Para quem</a>
       <a href="#planos">Planos</a>
       <a href="#perguntas">Perguntas</a>
@@ -37,8 +37,8 @@
     <div class="wrap hero-row">
       <div class="hero-copy">
         <p class="eyebrow muted">
-          <span class="dot" aria-hidden="true"></span>Repetição espaçada · celular, web e tinta
-          eletrônica
+          <span class="dot" aria-hidden="true"></span>Repetição espaçada · no celular, no computador
+          e na tela e-ink
         </p>
         <h1 class="display">
           O que você aprendeu,<br /><span class="quiet">de volta na hora certa.</span>
@@ -91,7 +91,9 @@
                 <button type="button" class="pill dark block" (click)="reveal()">
                   Mostrar resposta
                 </button>
-                <p class="hint">Tente lembrar antes de virar. É o esforço que fixa.</p>
+                <p class="hint">
+                  Tente lembrar antes de virar: é esse esforço que faz a memória durar.
+                </p>
               </div>
             } @else {
               <div class="study-foot">
@@ -125,7 +127,7 @@
       </div>
       <div>
         <p class="figure">0</p>
-        <p>cards entram sem você. A IA propõe; você aprova cada um.</p>
+        <p>cards entram sem você. A IA sugere e você aprova um por um.</p>
       </div>
       <div>
         <p class="figure">100<span class="unit">%</span></p>
@@ -133,7 +135,7 @@
       </div>
       <div>
         <p class="figure">3</p>
-        <p>superfícies, um histórico só. Responda num e os outros já sabem.</p>
+        <p>telas, um histórico só. Respondeu em uma, as outras já sabem.</p>
       </div>
     </div>
   </section>
@@ -237,9 +239,11 @@
   <section class="wrap section-tight">
     <div class="metric">
       <div class="metric-copy">
-        <p class="eyebrow good-text">Uma métrica só</p>
+        <p class="eyebrow good-text">O que importa é o que fica</p>
         <h2 class="title sm">
-          Não contamos cards digitados.<br /><span class="quiet">Medimos memória.</span>
+          Não contamos cards escritos.<br /><span class="quiet"
+            >Mostramos o quanto você lembra.</span
+          >
         </h2>
         <p class="body">
           O que importa é quanto tempo o que você sabe fica de pé sem revisão. A cada resposta certa
@@ -287,13 +291,13 @@
   <!-- Superfícies -->
   <section id="superficies" class="dark">
     <div class="wrap section">
-      <p class="eyebrow on-dark">Três superfícies, um histórico</p>
+      <p class="eyebrow on-dark">Celular, computador e e-ink</p>
       <h2 class="title on-dark-title">
-        Responda num.<br /><span class="quiet-dark">Os outros já sabem.</span>
+        Respondeu em um,<br /><span class="quiet-dark">os outros já sabem.</span>
       </h2>
 
       <div class="surfaces">
-        <div class="tabs" role="tablist" aria-label="Superfícies">
+        <div class="tabs" role="tablist" aria-label="Aparelhos">
           <button
             type="button"
             role="tab"
@@ -334,12 +338,10 @@
             [attr.aria-selected]="surface() === 'ink'"
             (click)="surface.set('ink')"
           >
-            <span class="tab-title"
-              ><span class="mono">03</span>No terminal de tinta eletrônica</span
-            >
+            <span class="tab-title"><span class="mono">03</span>No terminal e-ink</span>
             @if (surface() === 'ink') {
               <span class="tab-body"
-                >Uma tela na mesa, sem notificações e sem rede social a um toque. Os cards do dia
+                >Uma tela na mesa, sem notificações e sem redes sociais por perto. Os cards do dia
                 chegam pelo Wi-Fi; as respostas voltam para o seu histórico.</span
               >
             }
@@ -472,10 +474,10 @@
       </div>
       <div class="trust-grid">
         <div>
-          <h3>O aparelho é a fonte da verdade</h3>
+          <h3>Funciona sem internet</h3>
           <p>
-            Tudo funciona sem internet. O servidor é cópia de segurança e ponto de encontro entre os
-            seus aparelhos.
+            Você estuda mesmo sem conexão. O servidor guarda uma cópia e mantém seus aparelhos em
+            dia.
           </p>
         </div>
         <div>
@@ -533,7 +535,8 @@
             <li>Tudo do Essencial</li>
             <li>Cards gerados de assunto, texto, foto ou PDF</li>
             <li>Uma IA para tirar dúvidas enquanto você estuda</li>
-            <li>Uma geração que falha não conta</li>
+            <li>500 créditos de IA por mês</li>
+            <li>Geração que falha não gasta crédito</li>
           </ul>
           @if (waitState() === 'done') {
             <p class="wait-done" role="status">
@@ -595,8 +598,8 @@
         <summary>Quanto custa?<span class="plus" aria-hidden="true">+</span></summary>
         <p>
           O Essencial custa R$ 15,90 por mês, e o primeiro mês é grátis. O plano com IA custa R$
-          29,90 por mês e abre quando o beta acabar. Durante o beta, quem entra com convite usa
-          tudo, com IA, sem pagar.
+          29,90 por mês, com 500 créditos de IA, e abre quando o beta acabar. Durante o beta, quem
+          entra com convite usa tudo, com IA, sem pagar.
         </p>
       </details>
       <details>
@@ -610,14 +613,12 @@
       <details>
         <summary>A IA pode errar?<span class="plus" aria-hidden="true">+</span></summary>
         <p>
-          Pode, e é por isso que nada entra sem a sua aprovação. A IA propõe; você lê, edita ou
-          descarta cada card antes de ele ir para o baralho.
+          Pode, e por isso nada entra sem a sua aprovação. A IA sugere, e você lê, edita ou descarta
+          cada card antes de ele ir para o baralho.
         </p>
       </details>
       <details>
-        <summary>
-          Preciso do terminal de tinta eletrônica?<span class="plus" aria-hidden="true">+</span>
-        </summary>
+        <summary>Preciso do terminal e-ink?<span class="plus" aria-hidden="true">+</span></summary>
         <p>
           Não. O celular e o navegador fazem tudo. O terminal é para quem quer estudar longe do
           telefone, com uma tela que não brilha e não distrai.

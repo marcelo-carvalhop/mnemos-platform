@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.contract import TOPIC_MAX_CHARS
+from app.credits.service import CreditsExhausted
 from app.deps import CurrentUser, DbSession, Identity
 from app.generation import briefing, service, storage
 from app.generation import pdf as pdf_tools
@@ -295,6 +296,13 @@ def create_job(body: JobRequest, user_id: CurrentUser, session: DbSession) -> Jo
     except QuotaExhausted as exc:
         # §7.7 — 402, so the client shows the paywall rather than an error.
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, str(exc)) from exc
+    except CreditsExhausted as exc:
+        # Sem créditos de IA: o cliente mostra a carteira (comprar mais ou
+        # esperar a renovação), não um erro.
+        raise HTTPException(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            {"code": "ai_credits_exhausted", "needed": exc.needed, "available": exc.available},
+        ) from exc
 
     # `get_session` yields and does not commit; the router owns the boundary,
     # so a job that is not committed here is a job the worker never sees.
