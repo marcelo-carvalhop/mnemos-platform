@@ -122,7 +122,8 @@ public:
     void showWifiMessage(
         const String& title,
         const String& message,
-        const String& primaryLabel);
+        const String& primaryLabel,
+        const String& eyebrow = "Wi-Fi");
 
     void showStorage(
         bool mounted,

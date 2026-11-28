@@ -4889,7 +4889,8 @@ void T5Display::showWifiPassword(
 void T5Display::showWifiMessage(
     const String& title,
     const String& message,
-    const String& primaryLabel) {
+    const String& primaryLabel,
+    const String& eyebrow) {
 
     clearBuffer();
 
@@ -4897,7 +4898,7 @@ void T5Display::showWifiMessage(
         title,
         false,
         false,
-        "Wi-Fi",
+        eyebrow,
         true);
 
     drawWrapped(

@@ -80,7 +80,7 @@ interface Terminal {
         <section class="terminal">
           <header class="head">
             <div>
-              <h1>{{ terminal.model || 'Terminal Mnemos' }}</h1>
+              <h1>Terminal Mnemos</h1>
               <p class="status">
                 <span class="dot" [class.off]="!terminal.last_seen_at" aria-hidden="true"></span>
                 <span>{{ lastSeen(terminal) }}</span>

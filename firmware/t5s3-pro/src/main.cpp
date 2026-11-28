@@ -170,6 +170,8 @@ String wifiPassword;
 WifiKeyboardPage wifiKeyboardPage = WifiKeyboardPage::Lower;
 String wifiHint;
 String wifiMessageTitle;
+// A etiqueta acima do título: "Wi-Fi" nas telas do Wi-Fi, o contexto nas demais.
+String wifiMessageEyebrow = "Wi-Fi";
 String wifiMessageText;
 String wifiMessagePrimary = "Voltar à conexão";
 bool wifiConnectRetryPassword = false;
@@ -936,6 +938,7 @@ void scanWifiNetworks() {
     display.showWifiScanning();
 
     if (!networkService.startScan()) {
+        wifiMessageEyebrow = "Wi-Fi";
         wifiMessageTitle =
             "Wi-Fi ocupado";
         messageReturnScreen = AppScreen::Connection;
@@ -974,15 +977,18 @@ void renderWifiMessage() {
     display.showWifiMessage(
         wifiMessageTitle,
         wifiMessageText,
-        wifiMessagePrimary);
+        wifiMessagePrimary,
+        wifiMessageEyebrow);
 }
 
 void showInfoMessage(
     const String& title,
     const String& text,
     const String& primary,
-    AppScreen returnTo) {
+    AppScreen returnTo,
+    const String& eyebrow = "") {
 
+    wifiMessageEyebrow = eyebrow;
     wifiMessageTitle = title;
     wifiMessageText = text;
     wifiMessagePrimary = primary;
@@ -1040,7 +1046,8 @@ void runManualBackendSync() {
             BackendSyncService::outcomeTitle(report),
             BackendSyncService::outcomeMessage(report),
             "Voltar à sincronização",
-            AppScreen::Sync);
+            AppScreen::Sync,
+            "Sincronização");
         return;
     }
 
@@ -1053,7 +1060,8 @@ void runManualBackendSync() {
                 "O terminal ainda não conhece nenhuma rede. Use Menu > Conexão > Procurar redes "
                 "ou Configurar pelo celular.",
                 "Voltar à sincronização",
-                AppScreen::Sync);
+                AppScreen::Sync,
+                "Sincronização");
             return;
         }
 
@@ -1073,7 +1081,8 @@ void runManualBackendSync() {
                 BackendSyncService::outcomeTitle(report),
                 BackendSyncService::outcomeMessage(report),
                 "Voltar à sincronização",
-                AppScreen::Sync);
+                AppScreen::Sync,
+                "Sincronização");
             return;
         }
     }
@@ -1094,7 +1103,8 @@ void runManualBackendSync() {
         BackendSyncService::outcomeTitle(report),
         BackendSyncService::outcomeMessage(report),
         "Voltar à sincronização",
-        AppScreen::Sync);
+        AppScreen::Sync,
+        "Sincronização");
 }
 
 String friendlyWifiError() {
@@ -1143,6 +1153,7 @@ void selectWifiNetwork(
         wifiScan[index];
 
     if (selected.enterprise) {
+        wifiMessageEyebrow = "Wi-Fi";
         wifiMessageTitle =
             "Rede corporativa";
         messageReturnScreen = AppScreen::Connection;
@@ -1181,6 +1192,7 @@ void selectWifiNetwork(
                     WifiKeyboardPage::Lower;
                 renderWifiPassword();
             } else {
+                wifiMessageEyebrow = "Wi-Fi";
                 wifiMessageTitle =
                     "Falha ao conectar";
                 messageReturnScreen = AppScreen::Connection;
@@ -1211,6 +1223,7 @@ void selectWifiNetwork(
                     true);
 
         if (!wifiUserConnectionPending) {
+            wifiMessageEyebrow = "Wi-Fi";
             wifiMessageTitle =
                 "Falha ao conectar";
             messageReturnScreen = AppScreen::Connection;
@@ -1315,6 +1328,7 @@ void handleNetworkEvents() {
             return;
         }
 
+        wifiMessageEyebrow = "Wi-Fi";
         wifiMessageTitle =
             "Falha ao conectar";
         messageReturnScreen = AppScreen::Connection;
@@ -1692,6 +1706,23 @@ void renderWebPairing() {
 }
 
 void startWebPairingScreen() {
+    // O rádio pode estar dormindo para poupar bateria: acorda e espera a rede
+    // voltar antes de concluir que não há Wi-Fi.
+    if (!networkService.connected() && networkService.enabled()) {
+        noteNetworkDemand();
+        showInfoMessage(
+            "Conectando",
+            "Religando o Wi-Fi para pedir o código...",
+            "",
+            AppScreen::Connection,
+            "Conexão");
+        const uint32_t until = millis() + 15000;
+        while (!networkService.connected() && static_cast<int32_t>(millis() - until) < 0) {
+            networkService.loop();
+            delay(100);
+        }
+    }
+
     if (!networkService.connected()) {
         showInfoMessage(
             "Sem rede",
@@ -1734,7 +1765,8 @@ void pollWebPairingIfDue() {
             "Escolha no site, em Dispositivo, quais baralhos vão para ele. "
             "Ele sincroniza sozinho.",
             "Continuar",
-            AppScreen::Sync);
+            AppScreen::Sync,
+            "Conta");
     } else if (state == State::Expired) {
         showInfoMessage(
             "O código expirou",
