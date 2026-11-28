@@ -10,6 +10,7 @@ import {
 import { Router } from '@angular/router';
 import { failureForError, type GenerationFailure } from '../../core/error-copy';
 import { Generation, type PendingCard } from '../../core/generation';
+import { PendingGenerations } from '../../core/open-generations';
 import { Sync } from '../../core/sync';
 
 /**
@@ -109,6 +110,7 @@ import { Sync } from '../../core/sync';
 export class Approval implements OnInit {
   private readonly generation = inject(Generation);
   private readonly sync = inject(Sync);
+  private readonly openGenerations = inject(PendingGenerations);
   private readonly router = inject(Router);
 
   readonly jobId = input.required<string>();
@@ -193,6 +195,9 @@ export class Approval implements OnInit {
       await this.generation.close(this.jobId());
       // Os cards nascem no servidor; puxar é como eles chegam aqui.
       await this.sync.syncNow();
+      // Antes de sair: o atalho "12 para aprovar" da barra lateral só some
+      // quando a lista do servidor é pedida de novo.
+      await this.openGenerations.refresh();
       await this.router.navigate(['/biblioteca']);
     } catch (e) {
       this.busy.set(false);
