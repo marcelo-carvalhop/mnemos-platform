@@ -110,7 +110,7 @@ export class Landing {
       items: [
         'Tudo do Grátis',
         'Baralhos sem limite',
-        '50 créditos de IA por mês',
+        '100 créditos de IA por mês',
         'Cards gerados de assunto, texto, foto ou PDF',
       ],
     },
@@ -126,7 +126,7 @@ export class Landing {
       featured: true,
       items: [
         'Tudo do Essencial',
-        '500 créditos de IA por mês',
+        '1.000 créditos de IA por mês',
         'Uma IA para tirar dúvidas enquanto você estuda',
         'Geração que falha não gasta crédito',
       ],

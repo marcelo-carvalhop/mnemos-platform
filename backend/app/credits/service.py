@@ -5,7 +5,7 @@ Regras, numa linguagem que cabe na tela da carteira:
 * O plano com IA dá ``PLAN_MONTHLY`` créditos por mês. Renovam no dia 1º
   (horário de Brasília) e o que sobra não acumula.
 * Créditos comprados não expiram. O gasto sai primeiro do plano, depois deles.
-* 1 crédito por card gerado; +1 a cada ``PAGES_PER_CREDIT`` páginas de PDF ou
+* 1 crédito por card gerado; +1 por página (``PAGES_PER_CREDIT``) de PDF ou
   foto lidas; 1 por pergunta no chat. Uma geração que falha não custa nada.
 
 Cada uso é uma linha no extrato (``AiCreditEntry``). Uma geração *reserva* o
@@ -31,8 +31,8 @@ from sqlalchemy.orm import Session
 
 from app.models import AiCreditEntry, User
 
-PLAN_MONTHLY = 500  # plano com IA
-ESSENTIAL_MONTHLY = 50  # plano Essencial
+PLAN_MONTHLY = 1000  # plano com IA
+ESSENTIAL_MONTHLY = 100  # plano Essencial
 # O plano grátis: 20 créditos por mês, só para gerar de um assunto (tópico),
 # e até 3 baralhos (os aplicativos fazem valer o limite de baralhos).
 FREE_MONTHLY = 20
@@ -42,7 +42,7 @@ IA = "ia"
 ESSENTIAL = "essencial"
 FREE = "gratis"
 ALLOWANCE = {IA: PLAN_MONTHLY, ESSENTIAL: ESSENTIAL_MONTHLY, FREE: FREE_MONTHLY}
-PAGES_PER_CREDIT = 10
+PAGES_PER_CREDIT = 1
 CHAT_COST = 1
 # A reserva de uma geração de PDF cobre a leitura do máximo de páginas (100).
 PDF_HOLD_PAGES = 100

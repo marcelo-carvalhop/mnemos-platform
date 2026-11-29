@@ -72,7 +72,11 @@ def test_essential_has_50_a_month_and_no_deck_limit():
     user_id, headers = member()
     set_user(user_id, essential_until=datetime.now(UTC) + timedelta(days=10))
     wallet = client.get("/v1/credits", headers=headers).json()
-    assert (wallet["tier"], wallet["plan_total"], wallet["deck_limit"]) == ("essencial", 50, None)
+    assert (wallet["tier"], wallet["plan_total"], wallet["deck_limit"]) == (
+        "essencial",
+        credits.ESSENTIAL_MONTHLY,
+        None,
+    )
     assert [p["tier"] for p in wallet["plans"]] == ["essencial", "ia"]
     assert wallet["plans"][0]["price_cents"] == 990
 
@@ -80,7 +84,7 @@ def test_essential_has_50_a_month_and_no_deck_limit():
 def test_courtesy_is_the_ai_plan_until_it_ends():
     user_id, headers = member()
     set_user(user_id, complimentary_until=datetime(2100, 1, 1, tzinfo=UTC))
-    assert client.get("/v1/credits", headers=headers).json()["plan_total"] == 500
+    assert client.get("/v1/credits", headers=headers).json()["plan_total"] == credits.PLAN_MONTHLY
     set_user(user_id, complimentary_until=datetime.now(UTC) - timedelta(minutes=1))
     assert client.get("/v1/credits", headers=headers).json()["tier"] == "gratis"
 

@@ -25,7 +25,7 @@ export interface GenerationFailure {
 const PLAN_REQUIRED: GenerationFailure = {
   title: 'A IA faz parte dos planos pagos',
   detail:
-    'O Essencial tem 50 créditos de IA por mês e o Com IA tem 500. Você também pode comprar só créditos. Estudar e escrever cards continuam livres.',
+    'O Essencial tem 100 créditos de IA por mês e o Com IA tem 1.000. Você também pode comprar só créditos. Estudar e escrever cards continuam livres.',
   canRetry: false,
   showsPaywall: false,
   needsCredits: true,

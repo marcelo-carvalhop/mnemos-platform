@@ -1,4 +1,4 @@
-"""Carteira de IA: 500 por mês, gasto do plano antes do comprado, reserva e
+"""Carteira de IA: os créditos do mês, gasto do plano antes do comprado, reserva e
 devolução nas gerações, 1 crédito por pergunta no chat."""
 
 from __future__ import annotations
@@ -71,12 +71,16 @@ def cards(n: int) -> GeneratedCards:
     )
 
 
-def test_a_new_month_starts_with_500():
+def test_a_new_month_starts_with_the_plan_credits():
     user_id, headers = member()
     body = client.get("/v1/credits", headers=headers).json()
     assert body["has_plan"] is True
-    assert (body["plan_total"], body["plan_left"], body["extra_left"]) == (500, 500, 0)
-    assert body["costs"] == {"per_card": 1, "pages_per_credit": 10, "per_question": 1}
+    assert (body["plan_total"], body["plan_left"], body["extra_left"]) == (
+        credits.PLAN_MONTHLY,
+        credits.PLAN_MONTHLY,
+        0,
+    )
+    assert body["costs"] == {"per_card": 1, "pages_per_credit": 1, "per_question": 1}
     assert {p["product"] for p in body["packs"]} == {"pack_200", "pack_500"}
 
 
@@ -93,10 +97,12 @@ def test_a_generation_reserves_then_charges_what_came_out():
             now=NOW,
         )
         session.commit()
-        assert credits.wallet(session, user_id, NOW).plan_left == 488  # 12 reservados
+        assert (
+            credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 12
+        )  # 12 reservados
         generation.complete(session, job.id, cards(9), now=NOW)
         session.commit()
-        assert credits.wallet(session, user_id, NOW).plan_left == 491  # só 9 cobrados
+        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 9  # só 9 cobrados
 
 
 def test_a_failed_generation_costs_nothing():
@@ -112,13 +118,13 @@ def test_a_failed_generation_costs_nothing():
             now=NOW,
         )
         session.commit()
-        assert credits.wallet(session, user_id, NOW).plan_left == 500 - 20 - 10
+        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 20 - 100
         generation.fail(session, job.id, "material_insufficient", now=NOW)
         session.commit()
-        assert credits.wallet(session, user_id, NOW).plan_left == 500
+        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY
 
 
-def test_pdf_pages_cost_one_credit_per_ten():
+def test_pdf_pages_cost_one_credit_each():
     user_id, _ = member()
     with SessionLocal() as session:
         job = generation.enqueue(
@@ -133,15 +139,16 @@ def test_pdf_pages_cost_one_credit_per_ten():
         generation.note_pages(session, job.id, 23)
         generation.complete(session, job.id, cards(12), now=NOW)
         session.commit()
-        assert credits.wallet(session, user_id, NOW).plan_left == 500 - 12 - 3
+        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 12 - 23
 
 
 def test_spends_the_plan_first_then_bought_credits_and_pauses_when_empty():
     user_id, _ = member()
     with SessionLocal() as session:
         credits.grant_extra(session, user_id, 200, ref="pay-1", note="+200", at=NOW)
-        credits.hold(session, user_id, 650, kind="generation", ref="big", note="x", at=NOW)
-        credits.settle(session, user_id, "big", 650, at=NOW)
+        big = credits.PLAN_MONTHLY + 150
+        credits.hold(session, user_id, big, kind="generation", ref="big", note="x", at=NOW)
+        credits.settle(session, user_id, "big", big, at=NOW)
         session.commit()
         w = credits.wallet(session, user_id, NOW)
         assert (w.plan_left, w.extra_left, w.total_left) == (0, 50, 50)
@@ -155,12 +162,13 @@ def test_the_plan_renews_on_the_first_bought_credits_stay():
     user_id, _ = member()
     with SessionLocal() as session:
         credits.grant_extra(session, user_id, 100, ref="pay-2", note="+100", at=NOW)
-        credits.hold(session, user_id, 550, kind="generation", ref="r", note="x", at=NOW)
-        credits.settle(session, user_id, "r", 550, at=NOW)
+        used = credits.PLAN_MONTHLY + 50
+        credits.hold(session, user_id, used, kind="generation", ref="r", note="x", at=NOW)
+        credits.settle(session, user_id, "r", used, at=NOW)
         session.commit()
         next_month = datetime(2026, 12, 1, 12, tzinfo=UTC)
         w = credits.wallet(session, user_id, next_month)
-        assert (w.plan_left, w.extra_left) == (500, 50)
+        assert (w.plan_left, w.extra_left) == (credits.PLAN_MONTHLY, 50)
 
 
 def test_cards_beyond_the_balance_are_free_but_reading_a_pdf_needs_credits():
@@ -168,7 +176,14 @@ def test_cards_beyond_the_balance_are_free_but_reading_a_pdf_needs_credits():
     só os 5 são cobrados. A leitura de um PDF (a parte cara) precisa de saldo."""
     user_id, headers = member()
     with SessionLocal() as session:
-        credits.hold(session, user_id, 495, kind="generation", ref="quase-tudo", note="x")
+        credits.hold(
+            session,
+            user_id,
+            credits.PLAN_MONTHLY - 5,
+            kind="generation",
+            ref="quase-tudo",
+            note="x",
+        )
         session.commit()
     topic = {
         "source_type": "topic",
@@ -185,7 +200,9 @@ def test_cards_beyond_the_balance_are_free_but_reading_a_pdf_needs_credits():
     # ...mas não lê um PDF (outra conta, também sem saldo).
     user_id, headers = member()
     with SessionLocal() as session:
-        credits.hold(session, user_id, 500, kind="generation", ref="tudo", note="x")
+        credits.hold(
+            session, user_id, credits.PLAN_MONTHLY, kind="generation", ref="tudo", note="x"
+        )
         session.commit()
     topic = {**topic, "target_deck_id": deck_of(user_id)}
     pdf = {**topic, "source_type": "pdf", "upload_key": f"uploads/{user_id}/x.pdf", "topic": None}

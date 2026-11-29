@@ -266,9 +266,12 @@ def overview(session: Session, days: int, now: datetime | None = None) -> Overvi
     )
     pages = int(
         session.execute(
-            select(func.coalesce(func.sum(func.ceil(GenerationJob.pages_read / 10.0)), 0)).where(
-                *month_jobs, GenerationJob.status == "ready", GenerationJob.pages_read > 0
-            )
+            select(
+                func.coalesce(
+                    func.sum(func.ceil(GenerationJob.pages_read / float(credits.PAGES_PER_CREDIT))),
+                    0,
+                )
+            ).where(*month_jobs, GenerationJob.status == "ready", GenerationJob.pages_read > 0)
         ).scalar_one()
     )
     pages = min(pages, generation)

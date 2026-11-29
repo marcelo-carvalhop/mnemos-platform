@@ -133,11 +133,11 @@ export function requiredToGenerate(source: string, ranges?: number[][] | null): 
   if (source === 'photo') return 1;
   if (source !== 'pdf') return 0;
   const pages = (ranges ?? []).reduce((sum, [a, b]) => sum + Math.max(0, b - a + 1), 0);
-  return Math.ceil(Math.min(pages || 100, 100) / 10);
+  return Math.min(pages || 100, 100); // 1 crédito por página
 }
 
 export function generationEstimate(source: string, cards: number): number {
-  if (source === 'pdf') return cards + 10;
+  if (source === 'pdf') return cards + 100; // até 100 páginas, 1 crédito cada
   if (source === 'photo') return cards + 1;
   return cards;
 }
