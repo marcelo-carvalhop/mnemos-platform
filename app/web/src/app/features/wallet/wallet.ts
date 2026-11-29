@@ -59,7 +59,7 @@ import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
             @switch (w.tier) {
               @case ('gratis') {
                 <li>Até {{ w.deck_limit }} baralhos</li>
-                <li>IA só com créditos comprados</li>
+                <li>IA nos planos Essencial e Com IA</li>
               }
               @case ('essencial') {
                 <li>Baralhos sem limite</li>
@@ -107,7 +107,7 @@ import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
               @if (w.extra_left > 0) {
                 Créditos comprados, sem validade.
               } @else {
-                No plano grátis a IA funciona com créditos comprados.
+                A IA está nos planos Essencial e Com IA.
               }
             </p>
           }
