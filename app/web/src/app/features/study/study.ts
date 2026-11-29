@@ -7,7 +7,7 @@ import {
   signal,
   type OnDestroy,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GRADES_IN_ORDER, GRADE_LABELS, type Grade } from '../../core/contract.g';
 import { Store } from '../../core/store';
 import { Sync } from '../../core/sync';
@@ -147,7 +147,14 @@ import { ChatPanel } from '../chat/chat-panel';
         } @else {
           <p>Sua memória segue trabalhando sozinha.</p>
         }
-        <a class="leave-primary" routerLink="/hoje">Voltar para Hoje</a>
+        @if (deckId() && othersDue() > 0) {
+          <a class="leave-primary" routerLink="/estudar" [queryParams]="{}" (click)="restart()">
+            Estudar os outros {{ othersDue() }} vencendo
+          </a>
+          <a class="leave-secondary" routerLink="/hoje">Voltar para Hoje</a>
+        } @else {
+          <a class="leave-primary" routerLink="/hoje">Voltar para Hoje</a>
+        }
       </section>
     }
   `,
@@ -156,6 +163,12 @@ export class Study implements OnDestroy {
   private readonly store = inject(Store);
   private readonly sync = inject(Sync);
   private readonly router = inject(Router);
+
+  /**
+   * `?baralho=<id>`: a sessão fica só nesse baralho. Entrar pelo botão
+   * Estudar de um baralho e receber a fila de todos era confuso.
+   */
+  protected readonly deckId = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('baralho'));
 
   protected readonly grades = GRADES_IN_ORDER;
   protected readonly labels = GRADE_LABELS;
@@ -219,8 +232,25 @@ export class Study implements OnDestroy {
     effect(() => {
       if (this.queue() !== null) return;
       if (this.sync.phase() === 'syncing') return;
-      this.queue.set(this.store.due().map((c) => c.id));
+      const due = this.store.due();
+      const deckId = this.deckId();
+      this.queue.set((deckId ? due.filter((c) => c.deck_id === deckId) : due).map((c) => c.id));
     });
+  }
+
+  /** Numa sessão de um baralho, quantos dos outros ainda vencem hoje. */
+  protected readonly othersDue = computed(() =>
+    this.deckId() ? this.store.due().filter((c) => c.deck_id !== this.deckId()).length : 0,
+  );
+
+  /** Mesma rota, outra fila: o componente é reaproveitado, então recomeça aqui. */
+  protected restart(): void {
+    this.deckId.set(null);
+    this.index.set(0);
+    this.answered.set(0);
+    this.correct.set(0);
+    this.revealed.set(false);
+    this.queue.set(null);
   }
 
   /** Nulo enquanto a fila ainda não foi congelada: ainda estamos carregando. */

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Grade } from '../../core/contract.g';
 import { Store } from '../../core/store';
@@ -90,6 +90,52 @@ describe('Study', () => {
     f.detectChanges();
 
     expect(f.nativeElement.textContent).toContain('Nada vencendo agora');
+  });
+
+  it('pelo botão de um baralho, a sessão fica só nele', async () => {
+    const params: Record<string, string> = {};
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              get queryParamMap() {
+                return convertToParamMap(params);
+              },
+            },
+          },
+        },
+      ],
+    });
+    const store = TestBed.inject(Store);
+    TestBed.inject(Sync).phase.set('idle');
+    const java = store.createDeck('Java');
+    store.createCard(java, 'O que é a JVM?', 'A máquina virtual.');
+    const outro = store.createDeck('História');
+    store.createCard(outro, 'Quem foi deposto em 1688?', 'Jaime II.');
+    store.createCard(outro, 'O que é o Bill of Rights?', 'A carta de 1689.');
+    params['baralho'] = java;
+
+    const f = TestBed.createComponent(Study);
+    await f.whenStable();
+    f.detectChanges();
+    const page = () => f.nativeElement.textContent as string;
+    expect(page()).toContain('O que é a JVM?');
+    expect(page()).toContain('1 de 1');
+
+    // Terminado o baralho, os outros ficam a um clique, não empurrados.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    f.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+    await f.whenStable();
+    f.detectChanges();
+    expect(page()).toContain('Sessão concluída');
+    expect(page()).toContain('Estudar os outros 2 vencendo');
   });
 
   it('mostra a pergunta e esconde a resposta', () => {

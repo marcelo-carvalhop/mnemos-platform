@@ -138,7 +138,9 @@ import { OpenGenerations } from '../create/open-generations';
                   </span>
                 </span>
                 <span class="badge">{{ row.count }} hoje</span>
-                <a class="ghost" routerLink="/estudar">Estudar</a>
+                <a class="ghost" routerLink="/estudar" [queryParams]="{ baralho: row.deck.id }"
+                  >Estudar</a
+                >
               </li>
             }
           </ul>

@@ -116,7 +116,9 @@ import { Store } from '../../core/store';
             }
             <div class="actions">
               @if (dueOf(deck.id) > 0) {
-                <a class="study" routerLink="/estudar">Estudar {{ dueOf(deck.id) }}</a>
+                <a class="study" routerLink="/estudar" [queryParams]="{ baralho: deck.id }"
+                  >Estudar {{ dueOf(deck.id) }}</a
+                >
               }
               <a class="open" [routerLink]="['/biblioteca', deck.id]">Abrir</a>
             </div>

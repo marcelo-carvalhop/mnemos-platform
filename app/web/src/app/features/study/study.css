@@ -364,3 +364,11 @@
     font-size: 26px;
   }
 }
+
+.leave-secondary {
+  display: block;
+  margin-top: 14px;
+  color: var(--mn-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
