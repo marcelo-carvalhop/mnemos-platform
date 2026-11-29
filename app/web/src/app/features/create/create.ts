@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TOPIC_MAX_CHARS } from '../../core/contract.g';
+import { ApiError } from '../../core/api';
 import { failureForCode, failureForError } from '../../core/error-copy';
 import { type Briefing, Generation } from '../../core/generation';
 import { Credits, generationEstimate } from '../../core/credits';
 import { Store } from '../../core/store';
 import { Sync } from '../../core/sync';
 import { BriefingTalk, type BriefingChoice } from './briefing';
+import { Paywall, type PaywallReason } from '../paywall/paywall';
 
 /** De onde os cards podem vir. Os mesmos quatro do aplicativo. */
 export type CreateSource = 'topic' | 'text' | 'pdf' | 'photo';
@@ -48,7 +50,7 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 @Component({
   selector: 'app-create',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, BriefingTalk],
+  imports: [FormsModule, RouterLink, BriefingTalk, Paywall],
   styleUrl: './create.css',
   template: `
     <div class="split">
@@ -279,6 +281,14 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
         </p>
       </aside>
     </div>
+    @if (paywall(); as reason) {
+      <app-paywall
+        [reason]="reason"
+        [subject]="paywallSubject()"
+        [cards]="reason === 'decks' ? 0 : count()"
+        (closed)="paywall.set(null)"
+      />
+    }
   `,
 })
 export class Create {
@@ -494,23 +504,24 @@ export class Create {
     return limit != null && this.store.liveDecks().length >= limit;
   });
 
-  /** Para antes de criar o baralho: sem isso, uma recusa deixaria um baralho vazio. */
+  /** O paywall aberto, e por quê. Fechar não apaga nada do que foi escrito. */
+  protected readonly paywall = signal<PaywallReason | null>(null);
+  protected readonly paywallSubject = computed(() =>
+    this.source() === 'topic' ? this.subject() : this.deckName(),
+  );
+
+  /**
+   * Para antes de criar o baralho: sem isso, uma recusa deixaria um baralho
+   * vazio. No lugar de um aviso, o paywall, com o que a pessoa pediu.
+   */
   private blockedByPlan(generating: boolean): boolean {
     const w = this.credits.wallet();
     if (this.atDeckLimit()) {
-      this.needsCredits.set(true);
-      this.problem.set(
-        `O plano grátis tem até ${w?.deck_limit} baralhos. Assine o Essencial para ter baralhos ilimitados.`,
-      );
+      this.paywall.set('decks');
       return true;
     }
     if (generating && w && w.total_left < generationEstimate(this.source(), this.count())) {
-      this.needsCredits.set(true);
-      this.problem.set(
-        !w.has_plan && w.total_left === 0
-          ? 'A IA faz parte dos planos pagos. O Essencial tem 50 créditos de IA por mês e o Com IA tem 500.'
-          : `Esta geração usa até ${generationEstimate(this.source(), this.count())} créditos e você tem ${w.total_left}. Gere menos cards ou compre mais.`,
-      );
+      this.paywall.set(!w.has_plan && w.extra_left === 0 ? 'ai' : 'credits');
       return true;
     }
     return false;
@@ -522,11 +533,11 @@ export class Create {
     const most = generationEstimate(this.source(), this.count());
     const base = 'Nada vira card sem você aprovar, um por vez.';
     if (this.atDeckLimit())
-      return `O plano grátis tem até ${w?.deck_limit} baralhos. Assine o Essencial para criar mais.`;
+      return `O plano grátis tem até ${w?.deck_limit} baralhos. Toque em Gerar para ver os planos.`;
     if (!w) return base;
     const left = w.total_left;
     if (!w.has_plan && left === 0)
-      return 'A IA faz parte dos planos pagos. Escrever cards à mão continua livre.';
+      return 'A IA está nos planos pagos. Toque em Gerar para escolher o seu.';
     return left < most
       ? `Usa até ${most} créditos de IA, e você tem ${left}. Gere menos cards ou compre mais na carteira.`
       : `Usa até ${most} créditos de IA (você tem ${left}). ${base}`;
@@ -779,6 +790,8 @@ export class Create {
       // 402 seria punir a pessoa por uma decisão comercial nossa, e escrever
       // cards à mão nele continua livre.
       this.needsCredits.set(!!failure.needsCredits);
+      if (failure.needsCredits)
+        this.paywall.set(e instanceof ApiError && e.code === 'ai_plan_required' ? 'ai' : 'credits');
       this.problem.set(
         failure.showsPaywall || failure.needsCredits
           ? `${failure.title}. O baralho "${name}" foi criado, e você pode escrever os cards à mão.`

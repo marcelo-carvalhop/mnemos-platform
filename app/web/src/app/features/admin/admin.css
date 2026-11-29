@@ -30,7 +30,8 @@ h2 {
   gap: 16px;
   margin-bottom: 24px;
 }
-.head > div {
+/* Só o bloco do título vira coluna; o seletor ao lado continua em linha. */
+.head > div:first-child {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -141,6 +142,8 @@ h2 {
 }
 .segment {
   display: flex;
+  flex-direction: row;
+  align-self: flex-end;
   gap: 6px;
   padding: 4px;
   background: var(--mn-surface-soft);

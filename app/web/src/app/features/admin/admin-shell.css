@@ -6,10 +6,18 @@
   align-items: stretch;
   background: var(--mn-surface);
 }
+/* Fixa na altura da tela: a sessão e o Sair ficam sempre à vista no rodapé,
+ * em vez de descer junto com uma página longa. */
 .side {
   flex: 1 1 220px;
   max-width: 260px;
   box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   padding: 28px 18px;
   background: var(--mn-accent);
   color: #fafbfc;
@@ -118,6 +126,8 @@
 @media (max-width: 620px) {
   .side {
     max-width: none;
+    position: static;
+    height: auto;
   }
   .content {
     padding: 28px 16px 48px;

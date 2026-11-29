@@ -6,9 +6,9 @@ import {
   signal,
   type OnDestroy,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { ApiError, Offline } from '../../core/api';
-import { Credits, brl, type Product } from '../../core/credits';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Credits } from '../../core/credits';
+import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
 
 /**
  * Carteira de IA (`/carteira`).
@@ -20,130 +20,118 @@ import { Credits, brl, type Product } from '../../core/credits';
 @Component({
   selector: 'app-wallet',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, PlanPicker],
   styleUrl: './wallet.css',
   template: `
     <h1>Carteira de IA</h1>
-    <p class="lede">Os créditos que a IA usa para escrever cards e responder suas dúvidas.</p>
+    <p class="lede">Seu plano e os créditos que a IA usa para escrever cards e tirar dúvidas.</p>
 
     @if (paying(); as state) {
-      <p class="banner" [class.ok]="state === 'paid'" role="status">
+      <div class="banner" [class.ok]="state === 'paid'" role="status">
         @switch (state) {
           @case ('paid') {
-            Pagamento confirmado. Seus créditos já estão na carteira.
+            <span>Pagamento confirmado. Já está tudo liberado na sua conta.</span>
+            @if (returnPath(); as back) {
+              <a class="banner-link" [routerLink]="back">Continuar de onde parei</a>
+            }
           }
           @case ('pending') {
-            Esperando a confirmação do pagamento. Costuma levar alguns segundos.
+            <span>Esperando a confirmação do pagamento. Costuma levar alguns segundos.</span>
           }
           @default {
-            O pagamento não foi concluído. Nada foi cobrado.
+            <span>O pagamento não foi concluído. Nada foi cobrado.</span>
           }
         }
-      </p>
+      </div>
     }
 
     @if (wallet(); as w) {
-      <section class="balance">
-        <p class="eyebrow mn-mono">Você tem</p>
-        <p class="total">
-          <span class="n">{{ w.total_left }}</span>
-          <span class="unit">{{ w.total_left === 1 ? 'crédito' : 'créditos' }}</span>
-        </p>
-        @if (w.has_plan) {
-          <div class="bar" aria-hidden="true">
-            <span [style.width.%]="planFill()"></span>
-          </div>
-          <p class="split">
-            <span>
-              <strong>{{ w.plan_left }}</strong> de {{ w.plan_total }} do plano deste mês · renovam
-              em
-              {{ renewal() }}
-            </span>
-            @if (w.extra_left > 0) {
-              <span
-                ><strong>{{ w.extra_left }}</strong> comprados, sem validade</span
-              >
+      <section class="status">
+        <article class="card now">
+          <p class="eyebrow mn-mono">Seu plano</p>
+          <p class="plan-title">
+            {{ tierName() }}
+            @if (courtesy()) {
+              <span class="chip">cortesia</span>
             }
           </p>
-        } @else {
-          <p class="split">
-            No plano grátis a IA funciona com créditos comprados, que não expiram.
-          </p>
-        }
-        @if (w.total_left === 0 && w.has_plan) {
-          <p class="empty">
-            Seus créditos acabaram. A IA volta em {{ renewal() }}, ou na hora, se você comprar mais
-            abaixo. Estudar e escrever cards continuam livres.
-          </p>
-        }
-      </section>
-
-      <section class="block">
-        <h2>Seu plano</h2>
-        <p class="note">
-          <strong>{{ tierName() }}</strong>
-          @switch (w.tier) {
-            @case ('gratis') {
-              · até {{ w.deck_limit }} baralhos. A IA funciona com créditos comprados.
-            }
-            @case ('essencial') {
-              · baralhos ilimitados e {{ w.plan_total }} créditos de IA por mês{{
-                untilText(w.essential_until)
-              }}.
-            }
-            @default {
-              @if (courtesy()) {
-                · de cortesia, sem pagar: {{ w.plan_total }} créditos de IA por mês.
-              } @else {
-                · {{ w.plan_total }} créditos de IA por mês{{ untilText(w.plan_until) }}.
+          <ul class="facts">
+            @switch (w.tier) {
+              @case ('gratis') {
+                <li>Até {{ w.deck_limit }} baralhos</li>
+                <li>IA só com créditos comprados</li>
+              }
+              @case ('essencial') {
+                <li>Baralhos sem limite</li>
+                <li>{{ w.plan_total }} créditos de IA por mês</li>
+                @if (paidUntil(w.essential_until); as until) {
+                  <li>Pago até {{ until }}</li>
+                }
+              }
+              @default {
+                <li>Baralhos sem limite</li>
+                <li>{{ w.plan_total }} créditos de IA por mês e chat</li>
+                @if (courtesy()) {
+                  <li>Sem pagar, por ser dos primeiros</li>
+                } @else if (paidUntil(w.plan_until); as until) {
+                  <li>Pago até {{ until }}</li>
+                }
               }
             }
+          </ul>
+        </article>
+
+        <article class="card balance">
+          <p class="eyebrow mn-mono">Você tem</p>
+          <p class="total">
+            <span class="n">{{ w.total_left }}</span>
+            <span class="unit">{{ w.total_left === 1 ? 'crédito' : 'créditos' }}</span>
+          </p>
+          @if (w.has_plan) {
+            <div class="bar" aria-hidden="true">
+              <span [style.width.%]="planFill()"></span>
+            </div>
+            <p class="split">
+              <span
+                ><strong>{{ w.plan_left }}</strong> de {{ w.plan_total }} do mês · renovam em
+                {{ renewal() }}</span
+              >
+              @if (w.extra_left > 0) {
+                <span
+                  ><strong>{{ w.extra_left }}</strong> comprados, sem validade</span
+                >
+              }
+            </p>
+          } @else {
+            <p class="split">
+              @if (w.extra_left > 0) {
+                Créditos comprados, sem validade.
+              } @else {
+                No plano grátis a IA funciona com créditos comprados.
+              }
+            </p>
           }
-        </p>
-        @if (chosenOffer(); as plan) {
+        </article>
+      </section>
+
+      <section class="block upgrade" id="planos">
+        <h2>{{ upgradeTitle() }}</h2>
+        <p class="note">{{ upgradeNote() }}</p>
+        @if (chosenName(); as name) {
           <p class="banner ok" role="status">
-            Falta só o pagamento do plano <strong>{{ plan.label }}</strong
-            >. Escolha cartão (renova todo mês) ou Pix (um mês).
+            <span
+              >Falta só o pagamento do plano <strong>{{ name }}</strong
+              >. Já deixei ele marcado.</span
+            >
           </p>
         }
-        @if (offers().length) {
-          <div class="plans">
-            @for (plan of offers(); track plan.tier) {
-              <article class="plan" [class.chosen]="chosenOffer()?.tier === plan.tier">
-                <p class="plan-name">{{ plan.label }}</p>
-                <p class="price">{{ brl(plan.price_cents) }}<span class="per">/mês</span></p>
-                <ul>
-                  <li>Baralhos ilimitados</li>
-                  <li>{{ plan.monthly_credits }} créditos de IA por mês</li>
-                  <li>Celular, computador e terminal e-ink</li>
-                </ul>
-                <div class="plan-actions">
-                  <button
-                    type="button"
-                    [disabled]="busy() !== null"
-                    (click)="buy(plan.subscription)"
-                  >
-                    {{ busy() === plan.subscription ? 'Abrindo…' : 'Assinar no cartão' }}
-                  </button>
-                  @if (w.pix) {
-                    <button
-                      type="button"
-                      class="secondary"
-                      [disabled]="busy() !== null"
-                      (click)="buy(plan.one_month)"
-                    >
-                      {{ busy() === plan.one_month ? 'Abrindo…' : 'Pagar 1 mês no Pix' }}
-                    </button>
-                  }
-                </div>
-              </article>
-            }
-          </div>
-          <p class="note">A assinatura renova sozinha todo mês. Cancele quando quiser.</p>
-        }
+        <div class="picker">
+          <app-plan-picker reason="wallet" [preferred]="chosenTier" />
+        </div>
       </section>
 
       <section class="block">
-        <h2>Quanto custa</h2>
+        <h2>Quanto custa cada coisa</h2>
         <ul class="costs">
           <li><span>Cada card que a IA escreve</span><b>1 crédito</b></li>
           <li>
@@ -155,29 +143,6 @@ import { Credits, brl, type Product } from '../../core/credits';
         </ul>
         <p class="note">Exemplo: 12 cards sobre um assunto usam 12 créditos.</p>
       </section>
-
-      <section class="block">
-        <h2>Mais créditos</h2>
-        <p class="note">Créditos comprados não expiram e só são usados depois dos do plano.</p>
-        <div class="packs">
-          @for (pack of w.packs; track pack.product) {
-            <article class="pack">
-              <p class="credits">+{{ pack.credits }}</p>
-              <p class="price">{{ brl(pack.price_cents) }}</p>
-              <button type="button" [disabled]="busy() !== null" (click)="buy(pack.product)">
-                {{ busy() === pack.product ? 'Abrindo…' : 'Comprar' }}
-              </button>
-            </article>
-          }
-        </div>
-        <p class="note">
-          Pagamento {{ w.pix ? 'por Pix ou cartão' : 'no cartão' }}, na página segura do Asaas.
-        </p>
-      </section>
-
-      @if (problem(); as message) {
-        <p class="problem" role="alert">{{ message }}</p>
-      }
 
       <section class="block">
         <h2>Extrato</h2>
@@ -213,11 +178,13 @@ import { Credits, brl, type Product } from '../../core/credits';
 export class WalletPage implements OnDestroy {
   private readonly credits = inject(Credits);
   private readonly router = inject(Router);
+  private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
   protected readonly wallet = this.credits.wallet;
-  protected readonly busy = signal<Product | null>(null);
-  protected readonly problem = signal<string | null>(null);
   protected readonly paying = signal<'pending' | 'paid' | 'failed' | null>(null);
-  protected readonly brl = brl;
+  /** Para onde voltar depois de pagar (o /criar, se veio do paywall). */
+  protected readonly returnPath = signal<string | null>(null);
+  /** O plano escolhido na landing, que já vem marcado. */
+  protected readonly chosenTier = this.params.get('plano');
   private poll: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly planFill = computed(() => {
@@ -241,32 +208,35 @@ export class WalletPage implements OnDestroy {
     const tier = this.wallet()?.tier;
     return tier === 'ia' ? 'Com IA' : tier === 'essencial' ? 'Essencial' : 'Grátis';
   });
-  /** Só o que é um passo acima do plano de agora; o escolhido na landing primeiro. */
-  protected readonly offers = computed(() => {
-    const w = this.wallet();
-    if (!w) return [];
-    const rank = { gratis: 0, essencial: 1, ia: 2 } as const;
-    const up = w.plans.filter((p) => rank[p.tier] > rank[w.tier]);
-    const chosen = this.chosenTier;
-    return chosen
-      ? [...up.filter((p) => p.tier === chosen), ...up.filter((p) => p.tier !== chosen)]
-      : up;
+  protected readonly upgradeTitle = computed(() => {
+    const tier = this.wallet()?.tier;
+    return tier === 'ia' ? 'Mais créditos' : tier === 'essencial' ? 'Mais IA' : 'Escolha seu plano';
   });
-  private readonly chosenTier = inject(ActivatedRoute).snapshot.queryParamMap.get('plano');
-  protected readonly chosenOffer = computed(
-    () => this.offers().find((p) => p.tier === this.chosenTier) ?? null,
-  );
+  protected readonly upgradeNote = computed(() => {
+    const tier = this.wallet()?.tier;
+    if (tier === 'ia') return 'Créditos comprados não expiram e só são usados depois dos do mês.';
+    if (tier === 'essencial')
+      return 'Passe para o Com IA (10 vezes mais créditos e o chat) ou compre só créditos.';
+    return 'Assine um plano para ter baralhos sem limite e IA todo mês, ou compre só créditos.';
+  });
+  protected readonly chosenName = computed(() => {
+    const w = this.wallet();
+    if (!w || !this.chosenTier) return null;
+    const rank = { gratis: 0, essencial: 1, ia: 2 } as const;
+    const plan = w.plans.find((p) => p.tier === this.chosenTier);
+    return plan && rank[plan.tier] > rank[w.tier] ? plan.label : null;
+  });
 
-  protected untilText(until: string | null): string {
-    if (!until) return '';
+  protected paidUntil(until: string | null): string | null {
+    if (!until) return null;
     const d = new Date(until);
-    if (d.getFullYear() > 2090 || d <= new Date()) return '';
-    return `, pago até ${d.toLocaleDateString('pt-BR')}`;
+    if (d.getFullYear() > 2090 || d <= new Date()) return null;
+    return d.toLocaleDateString('pt-BR');
   }
 
   constructor() {
     void this.credits.refresh();
-    const paymentId = inject(ActivatedRoute).snapshot.queryParamMap.get('pagamento');
+    const paymentId = this.params.get('pagamento');
     if (paymentId) {
       this.paying.set('pending');
       void this.watch(paymentId, 0);
@@ -278,6 +248,7 @@ export class WalletPage implements OnDestroy {
     try {
       const status = await this.credits.checkoutStatus(id);
       if (status.status === 'paid') {
+        this.returnPath.set(takeReturnPath());
         this.paying.set('paid');
         await this.credits.refresh();
         void this.router.navigate([], { queryParams: {}, replaceUrl: true });
@@ -291,24 +262,6 @@ export class WalletPage implements OnDestroy {
       /* rede oscilou: tenta de novo */
     }
     if (attempt < 40) this.poll = setTimeout(() => void this.watch(id, attempt + 1), 3000);
-  }
-
-  protected async buy(product: Product): Promise<void> {
-    this.busy.set(product);
-    this.problem.set(null);
-    try {
-      const { link } = await this.credits.checkout(product);
-      window.location.href = link;
-    } catch (e) {
-      this.busy.set(null);
-      this.problem.set(
-        e instanceof Offline
-          ? 'Sem conexão com o servidor. Tente de novo.'
-          : e instanceof ApiError && e.status === 503
-            ? 'Os pagamentos estão indisponíveis agora. Tente mais tarde.'
-            : 'Não consegui abrir o pagamento. Tente de novo.',
-      );
-    }
   }
 
   protected label(kind: string): string {
