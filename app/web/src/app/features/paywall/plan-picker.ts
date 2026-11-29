@@ -145,8 +145,8 @@ export class PlanPicker {
         name: p.label,
         desc:
           p.tier === 'ia'
-            ? `${p.monthly_credits} créditos por mês (umas ${gens(p.monthly_credits)} gerações de 8 cards), chat para tirar dúvidas e baralhos sem limite`
-            : `Baralhos sem limite e ${p.monthly_credits} créditos por mês (umas ${gens(p.monthly_credits)} gerações de 8 cards)`,
+            ? `${p.monthly_credits} créditos por mês (cerca de ${gens(p.monthly_credits)} gerações de 8 cards), chat para tirar dúvidas e baralhos sem limite`
+            : `Baralhos sem limite e ${p.monthly_credits} créditos por mês (cerca de ${gens(p.monthly_credits)} gerações de 8 cards)`,
         price: brl(p.price_cents),
         per: 'por mês',
         badge:
@@ -167,7 +167,7 @@ export class PlanPicker {
       ...packs.map((pack) => ({
         id: pack.product,
         name: `+${pack.credits} créditos`,
-        desc: `Sem mensalidade. Não expiram. Umas ${gens(pack.credits)} gerações de 8 cards.`,
+        desc: `Sem mensalidade. Não expiram. Cerca de ${gens(pack.credits)} gerações de 8 cards.`,
         price: brl(pack.price_cents),
         per: 'uma vez',
         badge: '',

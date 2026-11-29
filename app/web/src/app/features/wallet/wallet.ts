@@ -122,7 +122,7 @@ import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
             do plano.
           </p>
           <div class="picker">
-            <app-plan-picker reason="wallet" mode="packs" />
+            <app-plan-picker class="cards" reason="wallet" mode="packs" />
           </div>
         </section>
       }
@@ -146,7 +146,7 @@ import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
             </p>
           }
           <div class="picker">
-            <app-plan-picker reason="wallet" mode="plans" [preferred]="chosenTier" />
+            <app-plan-picker class="cards" reason="wallet" mode="plans" [preferred]="chosenTier" />
           </div>
         </section>
       }

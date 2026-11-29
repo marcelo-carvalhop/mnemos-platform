@@ -304,7 +304,7 @@ button.secondary {
   color: var(--mn-good);
 }
 .picker {
-  max-width: 620px;
+  max-width: none;
 }
 .banner {
   display: flex;
