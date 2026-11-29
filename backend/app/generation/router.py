@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.contract import TOPIC_MAX_CHARS
-from app.credits.service import CreditsExhausted, PlanRequired
+from app.credits.service import CreditsExhausted, PlanRequired, SourceRequiresPlan
 from app.deps import CurrentUser, DbSession, Identity
 from app.generation import briefing, service, storage
 from app.generation import pdf as pdf_tools
@@ -208,7 +208,7 @@ class JobRequest(BaseModel):
     # contrato porque as duas pontas precisam concordar sobre ele.
     topic: str | None = Field(default=None, max_length=TOPIC_MAX_CHARS)
     upload_key: str | None = None
-    requested_count: int = Field(default=10, ge=1, le=50)
+    requested_count: int = Field(default=10, ge=1, le=service.MAX_CARDS_PER_GENERATION)
     level: Literal["basico", "intermediario", "avancado"] = "intermediario"
 
     # PDF and photo: the briefing's instruction, possibly edited by the person,
@@ -296,6 +296,10 @@ def create_job(body: JobRequest, user_id: CurrentUser, session: DbSession) -> Jo
     except QuotaExhausted as exc:
         # §7.7 — 402, so the client shows the paywall rather than an error.
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, str(exc)) from exc
+    except SourceRequiresPlan as exc:
+        raise HTTPException(
+            status.HTTP_402_PAYMENT_REQUIRED, {"code": "source_requires_plan"}
+        ) from exc
     except CreditsExhausted as exc:
         # Sem créditos de IA: o cliente mostra a carteira (comprar mais ou
         # esperar a renovação), não um erro.

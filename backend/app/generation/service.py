@@ -18,6 +18,8 @@ from app.quota.service import QuotaExhausted, TooManyJobsInFlight
 
 # §7.3 — the client shows the named stage, never a fabricated percentage.
 STATUSES = ("queued", "reading", "generating", "ready", "failed")
+# O máximo de cards de uma geração (a API e a tela também limitam).
+MAX_CARDS_PER_GENERATION = 50
 
 SOURCE_TYPES = ("topic", "text", "pdf", "photo")
 
@@ -69,6 +71,10 @@ def enqueue(
 
     if source_type not in SOURCE_TYPES:
         raise ValueError(f"unknown source_type: {source_type}")
+    # O teto de uma geração vale aqui também, e não só na API: nenhum caminho
+    # enfileira mais que MAX_CARDS_PER_GENERATION.
+    if not 1 <= requested_count <= MAX_CARDS_PER_GENERATION:
+        raise ValueError(f"requested_count must be 1..{MAX_CARDS_PER_GENERATION}")
 
     deck = session.execute(
         select(Deck).where(Deck.id == target_deck_id, Deck.user_id == user_id)
@@ -91,19 +97,24 @@ def enqueue(
     )
 
     # Carteira de IA: reserva o máximo que esta geração pode custar. Sem
-    # saldo, nada é gravado (CreditsExhausted sobe antes do INSERT). Vale
-    # para todos os planos: o grátis só gera com créditos comprados.
+    # saldo, nada é gravado (CreditsExhausted sobe antes do INSERT).
+    #
+    # Ninguém fica travado no meio: cobra-se até zerar e o resto sai de graça.
+    # Quem assina só precisa de saldo para a leitura (PDF/foto). O grátis gera
+    # só de um assunto e precisa ter algum saldo: com zero, para até renovar.
+    free = credits.tier(session, user_id, now) == credits.FREE
+    if free and source_type not in credits.FREE_SOURCES:
+        raise credits.SourceRequiresPlan(source_type)
+    full = credits.hold_for_generation(source_type, requested_count, page_ranges)
     credits.hold(
         session,
         user_id,
-        credits.hold_for_generation(source_type, requested_count, page_ranges),
+        full,
         kind="generation",
         ref=job_id,
         note=_credit_note(source_type, topic, deck.name),
         at=now,
-        # Quem assina nunca fica travado no meio: só a leitura do PDF ou da
-        # foto precisa de saldo; os cards que passarem dele saem de graça.
-        required=credits.required_for_generation(source_type, page_ranges),
+        required=1 if free else credits.required_for_generation(source_type, page_ranges),
     )
 
     job = GenerationJob(
@@ -204,7 +215,10 @@ def complete(
     if result.status == "needs_specification":
         return _fail(session, job, ErrorCode.TOPIC_TOO_VAGUE, result.reason, now, refund=True)
 
-    constrained = constrain(result.cards)
+    # Nunca mais cards do que o pedido (nem do que o teto), mesmo que o
+    # modelo devolva a mais: o que passa disso não entra na fila de aprovação.
+    limit = min(job.requested_count, MAX_CARDS_PER_GENERATION)
+    constrained = constrain(result.cards[:limit])
 
     if not constrained.kept:
         return _fail(

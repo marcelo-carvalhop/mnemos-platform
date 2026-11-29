@@ -59,7 +59,7 @@ import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
             @switch (w.tier) {
               @case ('gratis') {
                 <li>Até {{ w.deck_limit }} baralhos</li>
-                <li>IA nos planos Essencial e Com IA</li>
+                <li>{{ w.plan_total }} créditos de IA por mês, para gerar de um assunto</li>
               }
               @case ('essencial') {
                 <li>Baralhos sem limite</li>

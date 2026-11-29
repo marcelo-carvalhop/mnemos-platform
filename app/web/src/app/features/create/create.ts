@@ -68,8 +68,17 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
               role="tab"
               [attr.aria-selected]="source() === option.value"
               [class.on]="source() === option.value"
+              [class.locked]="locked(option.value)"
+              [attr.aria-label]="locked(option.value) ? option.label + ' (planos pagos)' : null"
               (click)="choose(option.value)"
             >
+              @if (locked(option.value)) {
+                <svg class="lock" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"
+                  />
+                </svg>
+              }
               <!-- Ícone acima do rótulo, como os quatro azulejos do
                    aplicativo. Eram pílulas só de texto aqui e azulejos com
                    glifo lá: mesmo passo, mesmo produto, duas linguagens. -->
@@ -521,7 +530,11 @@ export class Create {
       return true;
     }
     if (generating && w) {
-      // Sem plano: a IA é dos planos pagos.
+      // Grátis: só de um assunto, e com algum saldo (zero espera a renovação).
+      if (w.tier === 'gratis' && (this.locked(this.source()) || w.total_left === 0)) {
+        this.paywall.set('ai');
+        return true;
+      }
       if (!w.has_plan && w.extra_left === 0) {
         this.paywall.set('ai');
         return true;
@@ -545,6 +558,8 @@ export class Create {
       return `O plano grátis tem até ${w?.deck_limit} baralhos. Toque em Gerar para ver os planos.`;
     if (!w) return base;
     const left = w.total_left;
+    if (w.tier === 'gratis' && left === 0)
+      return `Seus ${w.plan_total} créditos do mês acabaram. Renovam em 1º, ou assine um plano.`;
     if (!w.has_plan && left === 0)
       return 'A IA está nos planos pagos. Toque em Gerar para escolher o seu.';
     if (left < requiredToGenerate(this.source(), this.choice()?.ranges))
@@ -582,7 +597,16 @@ export class Create {
     }
   }
 
+  /** No plano grátis só se gera de um assunto; o resto tem cadeado. */
+  protected locked(source: CreateSource): boolean {
+    return this.credits.wallet()?.tier === 'gratis' && source !== 'topic';
+  }
+
   protected choose(source: CreateSource): void {
+    if (this.locked(source)) {
+      this.paywall.set('ai');
+      return;
+    }
     if (source === this.source()) return;
     this.source.set(source);
     this.problem.set(null);
@@ -802,7 +826,14 @@ export class Create {
       // cards à mão nele continua livre.
       this.needsCredits.set(!!failure.needsCredits);
       if (failure.needsCredits)
-        this.paywall.set(e instanceof ApiError && e.code === 'ai_plan_required' ? 'ai' : 'credits');
+        this.paywall.set(
+          e instanceof ApiError &&
+            (e.code === 'ai_plan_required' ||
+              e.code === 'source_requires_plan' ||
+              this.credits.wallet()?.tier === 'gratis')
+            ? 'ai'
+            : 'credits',
+        );
       this.problem.set(
         failure.showsPaywall || failure.needsCredits
           ? `${failure.title}. O baralho "${name}" foi criado, e você pode escrever os cards à mão.`

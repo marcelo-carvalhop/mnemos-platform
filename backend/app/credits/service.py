@@ -33,13 +33,15 @@ from app.models import AiCreditEntry, User
 
 PLAN_MONTHLY = 500  # plano com IA
 ESSENTIAL_MONTHLY = 50  # plano Essencial
-# O plano grátis não tem créditos (pode comprar pacotes) e tem um limite de
-# baralhos, que os aplicativos fazem valer.
+# O plano grátis: 20 créditos por mês, só para gerar de um assunto (tópico),
+# e até 3 baralhos (os aplicativos fazem valer o limite de baralhos).
+FREE_MONTHLY = 20
 FREE_DECK_LIMIT = 3
+FREE_SOURCES = ("topic",)
 IA = "ia"
 ESSENTIAL = "essencial"
 FREE = "gratis"
-ALLOWANCE = {IA: PLAN_MONTHLY, ESSENTIAL: ESSENTIAL_MONTHLY, FREE: 0}
+ALLOWANCE = {IA: PLAN_MONTHLY, ESSENTIAL: ESSENTIAL_MONTHLY, FREE: FREE_MONTHLY}
 PAGES_PER_CREDIT = 10
 CHAT_COST = 1
 # A reserva de uma geração de PDF cobre a leitura do máximo de páginas (100).
@@ -59,6 +61,10 @@ class CreditsExhausted(Exception):
 
 class PlanRequired(CreditsExhausted):
     """Sem plano com créditos e sem créditos comprados: a IA é dos planos pagos."""
+
+
+class SourceRequiresPlan(Exception):
+    """No plano grátis só se gera de um assunto: texto, PDF e foto são dos pagos."""
 
 
 @dataclass(frozen=True)

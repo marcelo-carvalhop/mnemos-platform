@@ -136,7 +136,8 @@ export function failureForCode(wire: string | null | undefined): GenerationFailu
 export function failureForError(error: unknown): GenerationFailure {
   if (error instanceof Offline) return COPY.network_unavailable;
   if (error instanceof ApiError) {
-    if (error.code === 'ai_plan_required') return PLAN_REQUIRED;
+    if (error.code === 'ai_plan_required' || error.code === 'source_requires_plan')
+      return PLAN_REQUIRED;
     if (error.isOutOfCredits) return OUT_OF_CREDITS;
     if (error.isQuotaExhausted) return COPY.quota_exhausted;
     if (error.isTransient) return COPY.network_unavailable;

@@ -33,7 +33,11 @@ export class ApiError extends Error {
 
   /** Carteira de IA vazia (ou sem plano com IA): mostra a carteira, não o paywall. */
   get isOutOfCredits(): boolean {
-    return this.code === 'ai_credits_exhausted' || this.code === 'ai_plan_required';
+    return (
+      this.code === 'ai_credits_exhausted' ||
+      this.code === 'ai_plan_required' ||
+      this.code === 'source_requires_plan'
+    );
   }
 
   /** Vale tentar de novo: o servidor tropeçou, o pedido não estava errado. */

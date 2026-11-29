@@ -92,7 +92,7 @@ export class Landing {
       featured: false,
       items: [
         'Até 3 baralhos',
-        'Cards escritos por você',
+        '20 créditos de IA por mês, para gerar de um assunto',
         'Revisão com cronograma no celular e no navegador',
         'Terminal e-ink, se você tiver um',
       ],

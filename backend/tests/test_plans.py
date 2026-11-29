@@ -1,4 +1,4 @@
-"""Os planos: grátis (3 baralhos, sem créditos), Essencial (50 créditos por
+"""Os planos: grátis (3 baralhos, 20 créditos só por assunto), Essencial (50 créditos por
 mês) e com IA (500). Quem já tinha conta fica com o com IA de cortesia. E o
 cadastro aberto, com convite opcional."""
 
@@ -68,25 +68,6 @@ def generate(headers: dict, user_id: str):
     )
 
 
-def test_a_new_account_is_free_without_credits():
-    user_id, headers = member()
-    wallet = client.get("/v1/credits", headers=headers).json()
-    assert (wallet["tier"], wallet["plan_total"], wallet["deck_limit"]) == ("gratis", 0, 3)
-    r = generate(headers, user_id)
-    assert r.status_code == 402
-    assert r.json()["detail"]["code"] == "ai_plan_required"
-
-
-def test_free_generates_with_bought_credits():
-    user_id, headers = member()
-    with SessionLocal() as session:
-        credits.grant_extra(session, user_id, 200, ref="pack-x", note="+200")
-        session.commit()
-    assert generate(headers, user_id).status_code == 202
-    wallet = client.get("/v1/credits", headers=headers).json()
-    assert wallet["total_left"] == 200 - 8
-
-
 def test_essential_has_50_a_month_and_no_deck_limit():
     user_id, headers = member()
     set_user(user_id, essential_until=datetime.now(UTC) + timedelta(days=10))
@@ -140,19 +121,6 @@ def test_paying_for_essential_unlocks_it_and_a_refund_ends_it():
     assert client.get("/v1/credits", headers=headers).json()["tier"] == "gratis"
 
 
-def test_chat_without_a_plan_asks_for_one():
-    _, headers = member()
-    r = client.post(
-        "/v1/chat",
-        headers=headers,
-        json={"messages": [{"role": "user", "content": "Oi"}], "context": {}},
-    )
-    if r.status_code == 503:
-        pytest.skip("chat sem modelo configurado neste ambiente")
-    assert r.status_code == 402
-    assert r.json()["detail"]["code"] == "ai_plan_required"
-
-
 def test_open_signup_takes_an_optional_invite(monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "invite_code", "CODIGO-VALIDO-1")
@@ -186,3 +154,56 @@ def test_packs_are_only_for_subscribers():
     set_user(user_id, essential_until=datetime.now(UTC) + timedelta(days=5))
     r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_200"})
     assert r.status_code == 200
+
+
+def test_free_has_20_credits_for_topics_only():
+    user_id, headers = member()
+    wallet = client.get("/v1/credits", headers=headers).json()
+    assert (wallet["tier"], wallet["plan_total"], wallet["deck_limit"]) == ("gratis", 20, 3)
+    assert generate(headers, user_id).status_code == 202  # 8 cards de um assunto
+    assert client.get("/v1/credits", headers=headers).json()["total_left"] == 12
+    for source in ("text", "pdf", "photo"):
+        body = {
+            "source_type": source,
+            "target_deck_id": deck_of(user_id),
+            "requested_count": 8,
+            "topic": "Um texto colado longo o bastante" if source == "text" else None,
+            "upload_key": None if source == "text" else f"uploads/{user_id}/x.pdf",
+        }
+        r = client.post("/v1/generation/jobs", headers=headers, json=body)
+        assert r.status_code == 402, (source, r.text)
+        assert r.json()["detail"]["code"] == "source_requires_plan"
+
+
+def test_free_is_charged_up_to_the_balance_and_stops_at_zero():
+    user_id, headers = member()
+    with SessionLocal() as session:
+        credits.hold(session, user_id, 15, kind="generation", ref="quase", note="x")
+        session.commit()
+    assert generate(headers, user_id).status_code == 202  # 8 cards com 5 créditos
+    assert client.get("/v1/credits", headers=headers).json()["total_left"] == 0
+    r = generate(headers, user_id)  # com zero, não gera
+    assert r.status_code == 402
+    assert r.json()["detail"]["code"] == "ai_credits_exhausted"
+
+
+def test_a_generation_is_capped_at_50_cards():
+    user_id, headers = member()
+    body = {
+        "source_type": "topic",
+        "topic": "Fotossíntese",
+        "target_deck_id": deck_of(user_id),
+        "requested_count": 51,
+    }
+    assert client.post("/v1/generation/jobs", headers=headers, json=body).status_code == 422
+    from app.generation import service as generation
+
+    with SessionLocal() as session, pytest.raises(ValueError):
+        generation.enqueue(
+            session,
+            user_id=user_id,
+            source_type="topic",
+            target_deck_id=deck_of(user_id),
+            topic="Fotossíntese",
+            requested_count=80,
+        )
