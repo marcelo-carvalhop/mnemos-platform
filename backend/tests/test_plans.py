@@ -207,3 +207,57 @@ def test_a_generation_is_capped_at_50_cards():
             topic="Fotossíntese",
             requested_count=80,
         )
+
+
+class SubsClient(FakeClient):
+    def __init__(self):
+        self.deleted: list[str] = []
+
+    def get(self, path, params=None):
+        class R:
+            status_code = 200
+
+            def json(self_inner):
+                return {"data": [{"id": "sub_1"}]}
+
+        return R()
+
+    def delete(self, path):
+        self.deleted.append(path)
+
+        class R:
+            status_code = 200
+
+        return R()
+
+
+def test_canceling_keeps_the_plan_until_the_end(monkeypatch):
+    user_id, headers = member()
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "essential"})
+    with SessionLocal() as session:
+        provider = session.get(PaymentCheckout, r.json()["id"]).provider_checkout_id
+        payments.handle_event(
+            session,
+            {
+                "id": f"e{uuid.uuid4().hex}",
+                "event": "CHECKOUT_PAID",
+                "checkout": {"id": provider, "customer": "cus_9"},
+            },
+        )
+        session.commit()
+    wallet = client.get("/v1/credits", headers=headers).json()
+    assert wallet["subscription_product"] == "essential" and wallet["subscription_renews"]
+
+    fake = SubsClient()
+    monkeypatch.setattr(payments, "_client", lambda environment="production": fake)
+    r = client.post("/v1/payments/subscription/cancel", headers=headers)
+    assert r.status_code == 200 and r.json()["plan_until"]
+    assert fake.deleted == ["/subscriptions/sub_1"]
+    wallet = client.get("/v1/credits", headers=headers).json()
+    assert wallet["tier"] == "essencial"  # continua até o fim
+    assert wallet["subscription_renews"] is False
+
+
+def test_nothing_to_cancel_without_a_subscription():
+    _, headers = member()
+    assert client.post("/v1/payments/subscription/cancel", headers=headers).status_code == 404

@@ -88,6 +88,28 @@ async def _receive(request: Request, session, token: str | None, environment: st
     return WebhookResponse()
 
 
+class CancelResponse(BaseModel):
+    plan_until: datetime | None = None
+
+
+@router.post(
+    "/subscription/cancel",
+    operation_id="cancelSubscription",
+    response_model=CancelResponse,
+    summary="Stop renewing the subscription (the plan lasts until the paid period ends)",
+)
+def cancel_subscription(user_id: CurrentUser, session: DbSession) -> CancelResponse:
+    try:
+        until = service.cancel_renewal(session, user_id)
+    except service.NoSubscription as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no_subscription") from exc
+    except service.PaymentsUnavailable as exc:
+        session.rollback()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payments_unavailable") from exc
+    session.commit()
+    return CancelResponse(plan_until=until)
+
+
 @router.post(
     "/asaas/webhook",
     operation_id="asaasWebhook",

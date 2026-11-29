@@ -316,3 +316,26 @@ button.secondary {
   font-weight: 600;
   color: inherit;
 }
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--mn-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  min-height: 40px;
+}
+.confirm-cancel {
+  padding: 16px 18px;
+  border-radius: var(--mn-radius-lg);
+  background: var(--mn-surface-sunken);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.confirm-cancel p {
+  margin: 0 0 12px;
+}

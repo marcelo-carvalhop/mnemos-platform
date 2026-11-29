@@ -73,6 +73,11 @@ class User(Base):
     essential_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # A pessoa cancelou a renovação da assinatura (no Asaas): o plano vale até
+    # o fim do período pago e não cobra de novo. Assinar de novo limpa.
+    renewal_canceled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # Cortesia: o plano com IA sem pagar, para quem já usava o Mnemos antes
     # dos planos. Vale até esta data; encerrar é pôr uma data.
     complimentary_until: Mapped[datetime | None] = mapped_column(

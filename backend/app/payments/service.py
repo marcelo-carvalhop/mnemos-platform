@@ -275,6 +275,11 @@ def _mark_paid(session: Session, row: PaymentCheckout, now: datetime) -> None:
         row.status = "paid"
         row.paid_at = row.paid_at or now
     product = PRODUCTS.get(row.product)
+    if product and product.recurring and row.provider_checkout_id:
+        # Uma assinatura nova (não a renovação de uma antiga): volta a renovar.
+        user = session.get(User, row.user_id)
+        if user is not None:
+            user.renewal_canceled_at = None
     if product and product.credits:
         credits.grant_extra(
             session, row.user_id, product.credits, ref=row.id, note=product.label, at=now
@@ -406,6 +411,56 @@ def _extend_plan(session: Session, user_id: str, paid_at: datetime, plan: str | 
     if current is None or current < until:
         setattr(user, field, until)
     session.flush()
+
+
+class NoSubscription(Exception):
+    """A conta não tem assinatura ativa para cancelar."""
+
+
+def current_subscription(session: Session, user_id: str) -> PaymentCheckout | None:
+    """A assinatura mais recente (plano no cartão) paga desta conta."""
+    return session.execute(
+        select(PaymentCheckout)
+        .where(
+            PaymentCheckout.user_id == user_id,
+            PaymentCheckout.product.in_(SUBSCRIPTIONS),
+            PaymentCheckout.status == "paid",
+            PaymentCheckout.provider_customer_id.is_not(None),
+        )
+        .order_by(PaymentCheckout.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+
+
+def cancel_renewal(
+    session: Session, user_id: str, *, now: datetime | None = None
+) -> datetime | None:
+    """Cancela a renovação no Asaas. O plano continua até o fim do que foi
+    pago (a data em ``ai_plan_until``/``essential_until`` não muda). Devolve
+    até quando o plano vale."""
+    now = now or datetime.now(UTC)
+    row = current_subscription(session, user_id)
+    user = session.get(User, user_id)
+    if row is None or user is None:
+        raise NoSubscription(user_id)
+    try:
+        with _client(row.environment) as client:
+            listed = client.get(
+                "/subscriptions",
+                params={"customer": row.provider_customer_id, "status": "ACTIVE"},
+            )
+            if listed.status_code != 200:
+                raise PaymentsUnavailable(f"asaas list subscriptions: {listed.status_code}")
+            for sub in listed.json().get("data", []):
+                deleted = client.delete(f"/subscriptions/{sub['id']}")
+                if deleted.status_code not in (200, 404):
+                    raise PaymentsUnavailable(f"asaas cancel: {deleted.status_code}")
+    except httpx.HTTPError as exc:
+        raise PaymentsUnavailable(f"asaas unreachable: {exc}") from exc
+    user.renewal_canceled_at = now
+    session.flush()
+    plan = PRODUCTS[row.product].plan
+    return user.ai_plan_until if plan == IA else user.essential_until
 
 
 def checkout_status(session: Session, user_id: str, checkout_id: str) -> PaymentCheckout | None:

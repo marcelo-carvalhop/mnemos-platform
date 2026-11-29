@@ -36,6 +36,10 @@ export interface Wallet {
   complimentary_until: string | null;
   essential_until: string | null;
   plans: PlanOffer[];
+  /** Assinatura no cartão: qual, se ainda renova. */
+  subscription_product: Product | null;
+  subscription_renews: boolean;
+  renewal_canceled_at: string | null;
   has_plan: boolean;
   plan_total: number;
   plan_used: number;
@@ -85,6 +89,22 @@ export class Credits {
           product,
         }),
       );
+    } catch (e) {
+      throw toFailure(e);
+    }
+  }
+
+  /** Para de renovar; o plano vale até o fim do que foi pago. */
+  async cancelRenewal(): Promise<string | null> {
+    try {
+      const r = await firstValueFrom(
+        this.http.post<{ plan_until: string | null }>(
+          `${this.baseUrl}/v1/payments/subscription/cancel`,
+          {},
+        ),
+      );
+      await this.refresh();
+      return r.plan_until;
     } catch (e) {
       throw toFailure(e);
     }

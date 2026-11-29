@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -53,6 +53,10 @@ class WalletResponse(BaseModel):
     complimentary_until: datetime | None = None
     essential_until: datetime | None = None
     plans: list[PlanOffer] = []
+    # Assinatura no cartão: qual plano, se ainda renova e até quando vale.
+    subscription_product: str | None = None
+    subscription_renews: bool = False
+    renewal_canceled_at: datetime | None = None
     has_plan: bool
     plan_total: int
     plan_used: int
@@ -93,6 +97,12 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
             line.amount += entry.delta
 
     user = session.get(User, user_id)
+    sub = payments.current_subscription(session, user_id)
+    if sub is not None and user is not None:
+        field = "ai_plan_until" if sub.product == "plan" else "essential_until"
+        until = getattr(user, field)
+        if not until or until <= datetime.now(UTC):
+            sub = None  # assinatura antiga, já vencida
     return WalletResponse(
         has_plan=w.has_plan,
         plan_total=w.plan_total,
@@ -103,6 +113,9 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
         renews_on=w.renews_on,
         plan_until=user.ai_plan_until if user else None,
         tier=w.tier,
+        subscription_product=sub.product if sub else None,
+        subscription_renews=bool(sub and user and user.renewal_canceled_at is None),
+        renewal_canceled_at=user.renewal_canceled_at if user else None,
         deck_limit=service.FREE_DECK_LIMIT if w.tier == service.FREE else None,
         complimentary_until=user.complimentary_until if user else None,
         essential_until=user.essential_until if user else None,

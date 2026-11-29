@@ -114,6 +114,47 @@ import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
         </article>
       </section>
 
+      @if (w.subscription_product) {
+        <section class="block">
+          <h2>Sua assinatura</h2>
+          @if (w.subscription_renews) {
+            <p class="note">
+              {{ subscriptionName() }}, renova todo mês no cartão. Próxima cobrança em
+              {{ subscriptionUntil() }}.
+            </p>
+            @if (confirmCancel()) {
+              <div class="confirm-cancel" role="alertdialog" aria-label="Cancelar renovação">
+                <p>
+                  Você continua com o {{ subscriptionName() }} até
+                  <strong>{{ subscriptionUntil() }}</strong> e não será cobrado de novo.
+                </p>
+                @if (cancelProblem(); as p) {
+                  <p class="problem" role="alert">{{ p }}</p>
+                }
+                <div class="plan-actions">
+                  <button type="button" class="secondary" (click)="confirmCancel.set(false)">
+                    Manter assinatura
+                  </button>
+                  <button type="button" [disabled]="canceling()" (click)="cancel()">
+                    {{ canceling() ? 'Cancelando…' : 'Cancelar renovação' }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <button type="button" class="link-button" (click)="confirmCancel.set(true)">
+                Cancelar renovação
+              </button>
+            }
+          } @else {
+            <p class="note">
+              Renovação cancelada. Seu {{ subscriptionName() }} vale até
+              <strong>{{ subscriptionUntil() }}</strong
+              >, e nada mais será cobrado. Para continuar depois, é só assinar de novo.
+            </p>
+          }
+        </section>
+      }
+
       @if (w.tier !== 'gratis') {
         <section class="block upgrade">
           <h2>Abastecer a carteira</h2>
@@ -236,6 +277,32 @@ export class WalletPage implements OnDestroy {
     const plan = w.plans.find((p) => p.tier === this.chosenTier);
     return plan && rank[plan.tier] > rank[w.tier] ? plan.label : null;
   });
+
+  protected readonly confirmCancel = signal(false);
+  protected readonly canceling = signal(false);
+  protected readonly cancelProblem = signal<string | null>(null);
+  protected readonly subscriptionName = computed(() =>
+    this.wallet()?.subscription_product === 'essential' ? 'plano Essencial' : 'plano Com IA',
+  );
+  protected readonly subscriptionUntil = computed(() => {
+    const w = this.wallet();
+    const until = w?.subscription_product === 'essential' ? w.essential_until : w?.plan_until;
+    return until ? new Date(until).toLocaleDateString('pt-BR') : '';
+  });
+
+  protected async cancel(): Promise<void> {
+    if (this.canceling()) return;
+    this.canceling.set(true);
+    this.cancelProblem.set(null);
+    try {
+      await this.credits.cancelRenewal();
+      this.confirmCancel.set(false);
+    } catch {
+      this.cancelProblem.set('Não consegui cancelar agora. Tente de novo em instantes.');
+    } finally {
+      this.canceling.set(false);
+    }
+  }
 
   protected paidUntil(until: string | null): string | null {
     if (!until) return null;
