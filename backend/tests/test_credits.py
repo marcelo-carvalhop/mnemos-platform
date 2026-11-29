@@ -17,7 +17,7 @@ from app.db import SessionLocal
 from app.generation import service as generation
 from app.generation.service import GeneratedCards
 from app.main import app
-from app.models import AiCreditEntry, Deck, User
+from app.models import Deck, User
 from app.sync import service as sync
 
 client = TestClient(app)
@@ -163,31 +163,32 @@ def test_the_plan_renews_on_the_first_bought_credits_stay():
         assert (w.plan_left, w.extra_left) == (500, 50)
 
 
-def test_the_generation_endpoint_answers_402_without_credits():
+def test_cards_beyond_the_balance_are_free_but_reading_a_pdf_needs_credits():
+    """Quem assina não fica travado no meio: 12 cards com 5 créditos geram, e
+    só os 5 são cobrados. A leitura de um PDF (a parte cara) precisa de saldo."""
     user_id, headers = member()
     with SessionLocal() as session:
-        credits.hold(session, user_id, 500, kind="generation", ref="all", note="x")
+        credits.hold(session, user_id, 495, kind="generation", ref="quase-tudo", note="x")
         session.commit()
-    r = client.post(
-        "/v1/generation/jobs",
-        headers=headers,
-        json={
-            "source_type": "topic",
-            "target_deck_id": deck_of(user_id),
-            "topic": "Inglês",
-            "requested_count": 12,
-        },
-    )
+    topic = {
+        "source_type": "topic",
+        "target_deck_id": deck_of(user_id),
+        "topic": "Inglês",
+        "requested_count": 12,
+    }
+    assert client.post("/v1/generation/jobs", headers=headers, json=topic).status_code == 202
+    wallet = client.get("/v1/credits", headers=headers).json()
+    assert wallet["total_left"] == 0
+
+    # Sem saldo nenhum, ainda gera de um assunto...
+    assert client.post("/v1/generation/jobs", headers=headers, json=topic).status_code == 202
+    # ...mas não lê um PDF (outra conta, também sem saldo).
+    user_id, headers = member()
+    with SessionLocal() as session:
+        credits.hold(session, user_id, 500, kind="generation", ref="tudo", note="x")
+        session.commit()
+    topic = {**topic, "target_deck_id": deck_of(user_id)}
+    pdf = {**topic, "source_type": "pdf", "upload_key": f"uploads/{user_id}/x.pdf", "topic": None}
+    r = client.post("/v1/generation/jobs", headers=headers, json=pdf)
     assert r.status_code == 402
     assert r.json()["detail"]["code"] == "ai_credits_exhausted"
-    with SessionLocal() as session:
-        assert (
-            session.execute(
-                select(AiCreditEntry).where(
-                    AiCreditEntry.user_id == user_id, AiCreditEntry.ref == "all"
-                )
-            )
-            .scalars()
-            .first()
-            is not None
-        )

@@ -88,7 +88,7 @@ export function chatFailure(error: unknown): ChatFailure {
     if (code === 'ai_credits_exhausted') {
       return {
         message:
-          'Seus créditos de IA acabaram. Compre mais na Carteira de IA ou espere a renovação no dia 1º.',
+          'Seus créditos de IA acabaram. Abasteça na Carteira de IA ou espere a renovação no dia 1º.',
         canRetry: false,
       };
     }

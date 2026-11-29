@@ -176,3 +176,13 @@ def test_open_signup_takes_an_optional_invite(monkeypatch):
     # Anônimo continua fechado: sem e-mail, sem conta.
     with SessionLocal() as session, pytest.raises(auth.AccountRequired):
         auth.register_device(session, device_id=str(uuid.uuid4()), platform="web", attested=True)
+
+
+def test_packs_are_only_for_subscribers():
+    user_id, headers = member()
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_200"})
+    assert r.status_code == 403
+    assert r.json()["detail"] == "plan_required_for_packs"
+    set_user(user_id, essential_until=datetime.now(UTC) + timedelta(days=5))
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_200"})
+    assert r.status_code == 200

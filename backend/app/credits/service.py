@@ -112,9 +112,28 @@ def generation_cost(cards: int, pages: int = 0) -> int:
     return max(0, cards) + (math.ceil(pages / PAGES_PER_CREDIT) if pages > 0 else 0)
 
 
-def hold_for_generation(source_type: str, requested_count: int) -> int:
-    pages = PDF_HOLD_PAGES if source_type == "pdf" else (1 if source_type == "photo" else 0)
-    return generation_cost(requested_count, pages)
+def _hold_pages(source_type: str, page_ranges: list | None = None) -> int:
+    if source_type == "photo":
+        return 1
+    if source_type != "pdf":
+        return 0
+    if page_ranges:
+        pages = sum(max(0, int(b) - int(a) + 1) for a, b in page_ranges)
+        return min(pages, PDF_HOLD_PAGES) or PDF_HOLD_PAGES
+    return PDF_HOLD_PAGES
+
+
+def hold_for_generation(
+    source_type: str, requested_count: int, page_ranges: list | None = None
+) -> int:
+    return generation_cost(requested_count, _hold_pages(source_type, page_ranges))
+
+
+def required_for_generation(source_type: str, page_ranges: list | None = None) -> int:
+    """O que precisa haver de saldo para gerar: só a leitura (PDF ou foto),
+    que é a parte cara. Os cards em si não travam ninguém: o que passar do
+    saldo sai de graça."""
+    return generation_cost(0, _hold_pages(source_type, page_ranges))
 
 
 def _sum(session: Session, user_id: str, *conds) -> int:
@@ -204,10 +223,24 @@ def hold(
     ref: str,
     note: str,
     at: datetime | None = None,
+    required: int | None = None,
 ) -> None:
-    """Reserva o máximo que um uso pode custar. Levanta CreditsExhausted."""
+    """Reserva o máximo que um uso pode custar. Levanta CreditsExhausted.
+
+    Com ``required``, a reserva é parcial: basta haver ``required`` de saldo
+    (e um plano, ou créditos comprados); reserva-se o que houver até
+    ``amount``, e o que passar disso não é cobrado."""
     at = at or datetime.now(UTC)
     _lock(session, user_id)
+    if required is not None:
+        w = wallet(session, user_id, at)
+        if not w.has_plan and w.extra_left == 0:
+            raise PlanRequired(max(required, 1), 0)
+        if w.total_left < required:
+            raise CreditsExhausted(required, w.total_left)
+        amount = min(amount, w.total_left)
+        if amount <= 0:
+            return
     _spend(session, user_id, amount, kind=kind, ref=ref, note=note, state="held", at=at)
 
 

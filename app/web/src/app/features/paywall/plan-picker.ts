@@ -11,6 +11,8 @@ import { ApiError, Offline } from '../../core/api';
 import { Credits, brl, type Product } from '../../core/credits';
 
 export type PickerReason = 'ai' | 'credits' | 'decks' | 'wallet';
+/** Planos (para quem quer assinar ou subir) ou pacotes (para quem já assina). */
+export type PickerMode = 'plans' | 'packs';
 
 /** Onde a pessoa estava, para voltar depois de pagar. */
 const RETURN_KEY = 'mnemos.after-payment';
@@ -121,6 +123,7 @@ export class PlanPicker {
   private readonly credits = inject(Credits);
 
   readonly reason = input<PickerReason>('ai');
+  readonly mode = input<PickerMode>('plans');
   /** Plano escolhido antes (na landing): vem marcado. */
   readonly preferred = input<string | null>(null);
 
@@ -136,7 +139,7 @@ export class PlanPicker {
     const rank = { gratis: 0, essencial: 1, ia: 2 } as const;
     const gens = (credits: number) => Math.floor(credits / 8);
     const plans: Option[] = w.plans
-      .filter((p) => rank[p.tier] > rank[w.tier])
+      .filter((p) => this.mode() === 'plans' && rank[p.tier] > rank[w.tier])
       .map((p) => ({
         id: p.tier,
         name: p.label,
@@ -156,10 +159,9 @@ export class PlanPicker {
         subscription: p.subscription,
         oneMonth: p.one_month,
       }));
-    // Pacotes: todos na Carteira; no paywall, só o menor (quem só quer
-    // terminar o que estava fazendo). Para mais baralhos, pacote não resolve.
-    const packs =
-      this.reason() === 'decks' ? [] : this.reason() === 'wallet' ? w.packs : w.packs.slice(0, 1);
+    // Pacotes só para quem já assina (o servidor também recusa para o
+    // grátis), e nunca misturados com os planos.
+    const packs = this.mode() === 'packs' && w.tier !== 'gratis' ? w.packs : [];
     return [
       ...plans,
       ...packs.map((pack) => ({

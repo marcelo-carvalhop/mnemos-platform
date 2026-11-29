@@ -105,6 +105,17 @@ export function brl(cents: number): string {
 }
 
 /** Até quantos créditos uma geração pode custar (o que fica reservado). */
+/**
+ * O saldo que precisa haver para gerar: só a leitura do PDF ou da foto, que
+ * é a parte cara. Os cards que passarem do saldo saem de graça.
+ */
+export function requiredToGenerate(source: string, ranges?: number[][] | null): number {
+  if (source === 'photo') return 1;
+  if (source !== 'pdf') return 0;
+  const pages = (ranges ?? []).reduce((sum, [a, b]) => sum + Math.max(0, b - a + 1), 0);
+  return Math.ceil(Math.min(pages || 100, 100) / 10);
+}
+
 export function generationEstimate(source: string, cards: number): number {
   if (source === 'pdf') return cards + 10;
   if (source === 'photo') return cards + 1;

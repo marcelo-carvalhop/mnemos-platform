@@ -5,7 +5,7 @@ import { TOPIC_MAX_CHARS } from '../../core/contract.g';
 import { ApiError } from '../../core/api';
 import { failureForCode, failureForError } from '../../core/error-copy';
 import { type Briefing, Generation } from '../../core/generation';
-import { Credits, generationEstimate } from '../../core/credits';
+import { Credits, generationEstimate, requiredToGenerate } from '../../core/credits';
 import { Store } from '../../core/store';
 import { Sync } from '../../core/sync';
 import { BriefingTalk, type BriefingChoice } from './briefing';
@@ -520,9 +520,18 @@ export class Create {
       this.paywall.set('decks');
       return true;
     }
-    if (generating && w && w.total_left < generationEstimate(this.source(), this.count())) {
-      this.paywall.set(!w.has_plan && w.extra_left === 0 ? 'ai' : 'credits');
-      return true;
+    if (generating && w) {
+      // Sem plano: a IA é dos planos pagos.
+      if (!w.has_plan && w.extra_left === 0) {
+        this.paywall.set('ai');
+        return true;
+      }
+      // Com plano, só a leitura do PDF/foto precisa de saldo; cards a mais
+      // não travam ninguém.
+      if (w.total_left < requiredToGenerate(this.source(), this.choice()?.ranges)) {
+        this.paywall.set('credits');
+        return true;
+      }
     }
     return false;
   }
@@ -538,8 +547,10 @@ export class Create {
     const left = w.total_left;
     if (!w.has_plan && left === 0)
       return 'A IA está nos planos pagos. Toque em Gerar para escolher o seu.';
+    if (left < requiredToGenerate(this.source(), this.choice()?.ranges))
+      return `Ler este arquivo usa ${requiredToGenerate(this.source(), this.choice()?.ranges)} créditos e você tem ${left}. Toque em Gerar para abastecer.`;
     return left < most
-      ? `Usa até ${most} créditos de IA, e você tem ${left}. Gere menos cards ou compre mais na carteira.`
+      ? `Usa ${left} dos seus créditos; os outros cards saem por nossa conta. ${base}`
       : `Usa até ${most} créditos de IA (você tem ${left}). ${base}`;
   });
 

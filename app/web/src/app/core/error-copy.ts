@@ -33,7 +33,7 @@ const PLAN_REQUIRED: GenerationFailure = {
 
 const OUT_OF_CREDITS: GenerationFailure = {
   title: 'Seus créditos de IA acabaram',
-  detail: 'Compre mais na Carteira de IA ou espere a renovação no dia 1º. Estudar continua livre.',
+  detail: 'Abasteça na Carteira de IA ou espere a renovação no dia 1º. Estudar continua livre.',
   canRetry: false,
   showsPaywall: false,
   needsCredits: true,

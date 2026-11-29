@@ -96,11 +96,14 @@ def enqueue(
     credits.hold(
         session,
         user_id,
-        credits.hold_for_generation(source_type, requested_count),
+        credits.hold_for_generation(source_type, requested_count, page_ranges),
         kind="generation",
         ref=job_id,
         note=_credit_note(source_type, topic, deck.name),
         at=now,
+        # Quem assina nunca fica travado no meio: só a leitura do PDF ou da
+        # foto precisa de saldo; os cards que passarem dele saem de graça.
+        required=credits.required_for_generation(source_type, page_ranges),
     )
 
     job = GenerationJob(

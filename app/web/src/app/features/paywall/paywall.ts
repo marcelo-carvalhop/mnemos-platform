@@ -73,7 +73,7 @@ export type PaywallReason = 'ai' | 'credits' | 'decks';
         </ul>
       }
 
-      <app-plan-picker [reason]="reason()" />
+      <app-plan-picker [reason]="reason()" [mode]="reason() === 'credits' ? 'packs' : 'plans'" />
 
       <button type="button" class="later" (click)="close()">{{ laterLabel() }}</button>
     </section>
@@ -92,7 +92,7 @@ export class Paywall {
     this.reason() === 'decks'
       ? 'Plano grátis: até 3 baralhos'
       : this.reason() === 'credits'
-        ? 'Seus créditos acabaram'
+        ? 'Abastecer a carteira'
         : 'Gerar com IA',
   );
   protected readonly title = computed(() => {
@@ -108,7 +108,7 @@ export class Paywall {
     if (this.reason() === 'decks')
       return 'Com o Essencial seus baralhos não têm limite, e você ainda ganha 50 créditos de IA por mês.';
     if (this.reason() === 'credits')
-      return 'Continue agora com mais créditos, ou passe para um plano com mais IA todo mês.';
+      return 'Ler um PDF ou foto precisa de créditos. Abasteça a carteira e continue de onde parou.';
     return 'Escolha um plano e gere agora. O que você escreveu aqui continua aqui.';
   });
   protected readonly laterLabel = computed(() =>

@@ -114,21 +114,42 @@ import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
         </article>
       </section>
 
-      <section class="block upgrade" id="planos">
-        <h2>{{ upgradeTitle() }}</h2>
-        <p class="note">{{ upgradeNote() }}</p>
-        @if (chosenName(); as name) {
-          <p class="banner ok" role="status">
-            <span
-              >Falta só o pagamento do plano <strong>{{ name }}</strong
-              >. Já deixei ele marcado.</span
-            >
+      @if (w.tier !== 'gratis') {
+        <section class="block upgrade">
+          <h2>Abastecer a carteira</h2>
+          <p class="note">
+            Créditos a mais para quando os do mês acabarem. Não expiram e só são usados depois dos
+            do plano.
           </p>
-        }
-        <div class="picker">
-          <app-plan-picker reason="wallet" [preferred]="chosenTier" />
-        </div>
-      </section>
+          <div class="picker">
+            <app-plan-picker reason="wallet" mode="packs" />
+          </div>
+        </section>
+      }
+
+      @if (w.tier !== 'ia') {
+        <section class="block upgrade" id="planos">
+          <h2>{{ w.tier === 'gratis' ? 'Escolha seu plano' : 'Mais IA todo mês' }}</h2>
+          <p class="note">
+            {{
+              w.tier === 'gratis'
+                ? 'Baralhos sem limite e IA todo mês. Cancele quando quiser.'
+                : 'O Com IA tem 10 vezes mais créditos que o Essencial, e o chat para tirar dúvidas.'
+            }}
+          </p>
+          @if (chosenName(); as name) {
+            <p class="banner ok" role="status">
+              <span
+                >Falta só o pagamento do plano <strong>{{ name }}</strong
+                >. Já deixei ele marcado.</span
+              >
+            </p>
+          }
+          <div class="picker">
+            <app-plan-picker reason="wallet" mode="plans" [preferred]="chosenTier" />
+          </div>
+        </section>
+      }
 
       <section class="block">
         <h2>Quanto custa cada coisa</h2>
@@ -207,17 +228,6 @@ export class WalletPage implements OnDestroy {
   protected readonly tierName = computed(() => {
     const tier = this.wallet()?.tier;
     return tier === 'ia' ? 'Com IA' : tier === 'essencial' ? 'Essencial' : 'Grátis';
-  });
-  protected readonly upgradeTitle = computed(() => {
-    const tier = this.wallet()?.tier;
-    return tier === 'ia' ? 'Mais créditos' : tier === 'essencial' ? 'Mais IA' : 'Escolha seu plano';
-  });
-  protected readonly upgradeNote = computed(() => {
-    const tier = this.wallet()?.tier;
-    if (tier === 'ia') return 'Créditos comprados não expiram e só são usados depois dos do mês.';
-    if (tier === 'essencial')
-      return 'Passe para o Com IA (10 vezes mais créditos e o chat) ou compre só créditos.';
-    return 'Assine um plano para ter baralhos sem limite e IA todo mês, ou compre só créditos.';
   });
   protected readonly chosenName = computed(() => {
     const w = this.wallet();

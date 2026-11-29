@@ -45,6 +45,10 @@ class UnknownProduct(Exception):
     pass
 
 
+class PlanRequiredForPacks(Exception):
+    """Pacotes de créditos são para quem já assina um plano."""
+
+
 PRODUCTION = "production"
 SANDBOX = "sandbox"
 
@@ -90,6 +94,8 @@ def start_checkout(
     if user is None or not user.email:
         raise PaymentsUnavailable("account without email")
 
+    if product.credits and credits.tier_of(user, now) == credits.FREE:
+        raise PlanRequiredForPacks(product.key)
     environment = environment_for(user)
     row = PaymentCheckout(
         id=secrets.token_hex(18),

@@ -48,6 +48,8 @@ def start_checkout(
 ) -> CheckoutResponse:
     try:
         row = service.start_checkout(session, user_id, body.product)
+    except service.PlanRequiredForPacks as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "plan_required_for_packs") from exc
     except service.PaymentsUnavailable as exc:
         session.rollback()
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payments_unavailable") from exc
