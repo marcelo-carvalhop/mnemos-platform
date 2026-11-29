@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 
+import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -113,3 +114,27 @@ def pytest_sessionstart(session) -> None:
         return
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
+def pytest_collection_modifyitems(config, items) -> None:
+    config.addinivalue_line(
+        "markers", "real_tiers: usa os planos de verdade (conta nova = grátis, sem créditos)"
+    )
+
+
+@pytest.fixture(autouse=True)
+def _ai_plan_by_default(request, monkeypatch):
+    """Os testes de geração e chat nasceram no beta, quando toda conta tinha o
+    plano com IA. Eles continuam assim; os testes dos planos (marcados
+    `real_tiers`) veem o grátis de verdade."""
+    if request.node.get_closest_marker("real_tiers"):
+        return
+    from app.credits import service as credits
+
+    real = credits.tier_of
+
+    def tier_of(user, at=None):
+        found = real(user, at)
+        return credits.IA if user is not None and found == credits.FREE else found
+
+    monkeypatch.setattr(credits, "tier_of", tier_of)

@@ -223,7 +223,7 @@ def options() -> AuthOptionsResponse:
     nothing about the code itself."""
     settings = get_settings()
     return AuthOptionsResponse(
-        invite_required=settings.invite_only,
+        invite_required=settings.invite_required,
         email_verification_required=settings.require_email_verification,
     )
 

@@ -22,6 +22,15 @@ export interface GenerationFailure {
   readonly needsCredits?: boolean;
 }
 
+const PLAN_REQUIRED: GenerationFailure = {
+  title: 'A IA faz parte dos planos pagos',
+  detail:
+    'O Essencial tem 50 créditos de IA por mês e o Com IA tem 500. Você também pode comprar só créditos. Estudar e escrever cards continuam livres.',
+  canRetry: false,
+  showsPaywall: false,
+  needsCredits: true,
+};
+
 const OUT_OF_CREDITS: GenerationFailure = {
   title: 'Seus créditos de IA acabaram',
   detail: 'Compre mais na Carteira de IA ou espere a renovação no dia 1º. Estudar continua livre.',
@@ -127,6 +136,7 @@ export function failureForCode(wire: string | null | undefined): GenerationFailu
 export function failureForError(error: unknown): GenerationFailure {
   if (error instanceof Offline) return COPY.network_unavailable;
   if (error instanceof ApiError) {
+    if (error.code === 'ai_plan_required') return PLAN_REQUIRED;
     if (error.isOutOfCredits) return OUT_OF_CREDITS;
     if (error.isQuotaExhausted) return COPY.quota_exhausted;
     if (error.isTransient) return COPY.network_unavailable;

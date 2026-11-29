@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.contract import TOPIC_MAX_CHARS
-from app.credits.service import CreditsExhausted
+from app.credits.service import CreditsExhausted, PlanRequired
 from app.deps import CurrentUser, DbSession, Identity
 from app.generation import briefing, service, storage
 from app.generation import pdf as pdf_tools
@@ -301,7 +301,13 @@ def create_job(body: JobRequest, user_id: CurrentUser, session: DbSession) -> Jo
         # esperar a renovação), não um erro.
         raise HTTPException(
             status.HTTP_402_PAYMENT_REQUIRED,
-            {"code": "ai_credits_exhausted", "needed": exc.needed, "available": exc.available},
+            {
+                "code": "ai_plan_required"
+                if isinstance(exc, PlanRequired)
+                else "ai_credits_exhausted",
+                "needed": exc.needed,
+                "available": exc.available,
+            },
         ) from exc
 
     # `get_session` yields and does not commit; the router owns the boundary,

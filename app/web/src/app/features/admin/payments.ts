@@ -226,7 +226,7 @@ interface Step {
 
         <section class="panel flush">
           <div class="panel-head">
-            <h2>Assinaturas do plano com IA</h2>
+            <h2>Assinaturas</h2>
             <span class="note">o cartão é cobrado todo mês pelo Asaas</span>
           </div>
           <div class="table-box">
@@ -247,13 +247,15 @@ interface Step {
                       <a [routerLink]="['/admin/contas', s.user_id]">{{ s.email }}</a>
                     </td>
                     <td class="muted">
-                      {{ s.product === 'plan' ? 'Mensal no cartão' : '1 mês avulso' }}
+                      {{ subLabel(s.product) }}
                     </td>
                     <td class="muted">{{ day(s.since) }}</td>
                     <td class="muted">{{ day(s.until) }}</td>
                     <td>
                       @if (s.active) {
-                        <span class="tag ok">{{ s.product === 'plan' ? 'EM DIA' : '1 MÊS' }}</span>
+                        <span class="tag ok">{{
+                          s.product.endsWith('_month') ? '1 MÊS' : 'EM DIA'
+                        }}</span>
                       } @else {
                         <span class="tag warn">VENCIDO</span>
                       }
@@ -365,7 +367,11 @@ export class AdminPayments {
           : opened,
         { what: 'Asaas confirmou o pagamento e avisou', at: when(s.paid_at), done: true },
         {
-          what: s.credits ? `${s.credits} créditos liberados` : 'Plano com IA liberado',
+          what: s.credits
+            ? `${s.credits} créditos liberados`
+            : s.product.startsWith('essential')
+              ? 'Plano Essencial liberado'
+              : 'Plano com IA liberado',
           at: when(s.paid_at),
           done: true,
         },
@@ -445,10 +451,19 @@ export class AdminPayments {
     return at ? new Date(at).toLocaleDateString('pt-BR') : '—';
   }
 
+  protected subLabel(product: string): string {
+    const plan = product.startsWith('essential') ? 'Essencial' : 'Com IA';
+    return product.endsWith('_month') ? `${plan}, 1 mês avulso` : `${plan}, mensal no cartão`;
+  }
+
   protected creditsText(s: PaymentLine): string {
     if (s.status === 'refunded') return s.credits ? `${s.credits} retirados` : 'plano encerrado';
     if (s.status !== 'paid') return 'ainda não';
-    return s.credits ? `+${s.credits}` : 'plano com IA';
+    return s.credits
+      ? `+${s.credits}`
+      : s.product.startsWith('essential')
+        ? 'plano Essencial'
+        : 'plano com IA';
   }
 
   protected hint(status: string): string {

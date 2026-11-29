@@ -133,18 +133,23 @@ def chat(body: ChatRequest, user_id: CurrentUser, session: DbSession) -> ChatRes
     # Carteira de IA: 1 crédito por pergunta, reservado antes e devolvido se a
     # IA não responder. A reserva é gravada antes da chamada ao modelo, para
     # não segurar o lock da conta enquanto ela pensa.
-    if not credits.has_ai_plan(session, user_id):
-        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, {"code": "ai_plan_required"})
     ref = f"chat-{secrets.token_hex(12)}"
     try:
         credits.hold(
-            session, user_id, credits.CHAT_COST, kind="chat", ref=ref,
+            session,
+            user_id,
+            credits.CHAT_COST,
+            kind="chat",
+            ref=ref,
             note=_chat_note(body.context.deck),
         )
     except credits.CreditsExhausted as exc:
+        code = (
+            "ai_plan_required" if isinstance(exc, credits.PlanRequired) else "ai_credits_exhausted"
+        )
         raise HTTPException(
             status.HTTP_402_PAYMENT_REQUIRED,
-            {"code": "ai_credits_exhausted", "needed": exc.needed, "available": exc.available},
+            {"code": code, "needed": exc.needed, "available": exc.available},
         ) from exc
     session.commit()
 

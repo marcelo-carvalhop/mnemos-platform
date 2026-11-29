@@ -233,7 +233,7 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
           <p class="problem" role="status">
             {{ message }}
             @if (needsCredits()) {
-              <a class="to-wallet" routerLink="/carteira">Abrir a Carteira de IA</a>
+              <a class="to-wallet" routerLink="/carteira">Ver planos e créditos</a>
             }
           </p>
         }
@@ -488,13 +488,45 @@ export class Create {
   protected readonly plan = signal<string | null>(null);
   protected readonly needsCredits = signal(false);
 
+  /** Plano grátis: até N baralhos. Criar mais leva para os planos. */
+  protected readonly atDeckLimit = computed(() => {
+    const limit = this.credits.wallet()?.deck_limit;
+    return limit != null && this.store.liveDecks().length >= limit;
+  });
+
+  /** Para antes de criar o baralho: sem isso, uma recusa deixaria um baralho vazio. */
+  private blockedByPlan(generating: boolean): boolean {
+    const w = this.credits.wallet();
+    if (this.atDeckLimit()) {
+      this.needsCredits.set(true);
+      this.problem.set(
+        `O plano grátis tem até ${w?.deck_limit} baralhos. Assine o Essencial para ter baralhos ilimitados.`,
+      );
+      return true;
+    }
+    if (generating && w && w.total_left < generationEstimate(this.source(), this.count())) {
+      this.needsCredits.set(true);
+      this.problem.set(
+        !w.has_plan && w.total_left === 0
+          ? 'A IA faz parte dos planos pagos. O Essencial tem 50 créditos de IA por mês e o Com IA tem 500.'
+          : `Esta geração usa até ${generationEstimate(this.source(), this.count())} créditos e você tem ${w.total_left}. Gere menos cards ou compre mais.`,
+      );
+      return true;
+    }
+    return false;
+  }
+
   /** Quanto esta geração pode usar, para ninguém ser surpreendido. */
   protected readonly costLine = computed(() => {
     const w = this.credits.wallet();
     const most = generationEstimate(this.source(), this.count());
     const base = 'Nada vira card sem você aprovar, um por vez.';
-    if (!w || !w.has_plan) return base;
+    if (this.atDeckLimit())
+      return `O plano grátis tem até ${w?.deck_limit} baralhos. Assine o Essencial para criar mais.`;
+    if (!w) return base;
     const left = w.total_left;
+    if (!w.has_plan && left === 0)
+      return 'A IA faz parte dos planos pagos. Escrever cards à mão continua livre.';
     return left < most
       ? `Usa até ${most} créditos de IA, e você tem ${left}. Gere menos cards ou compre mais na carteira.`
       : `Usa até ${most} créditos de IA (você tem ${left}). ${base}`;
@@ -702,9 +734,10 @@ export class Create {
 
   protected async generate(): Promise<void> {
     if (!this.ready() || this.busy()) return;
+    this.problem.set(null);
+    if (this.blockedByPlan(true)) return;
 
     this.busy.set(true);
-    this.problem.set(null);
 
     // O arquivo já subiu na conversa — antes de o baralho nascer. Na ordem
     // inversa, um 415 ou uma queda no meio do upload deixaria para trás um
@@ -782,6 +815,8 @@ export class Create {
   }
 
   protected async writeByHand(): Promise<void> {
+    this.problem.set(null);
+    if (this.blockedByPlan(false)) return;
     const subject = this.subject().trim();
     const id = this.store.createDeck(subject.length > 0 ? deckNameFrom(subject) : 'Novo baralho');
     await this.sync.syncNow();

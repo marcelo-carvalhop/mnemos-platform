@@ -114,7 +114,8 @@ export class AdminAccounts {
   protected readonly ago = ago;
   protected readonly filters = [
     { id: 'all', label: 'Todas' },
-    { id: 'beta', label: 'Beta' },
+    { id: 'free', label: 'Grátis' },
+    { id: 'courtesy', label: 'Cortesia' },
     { id: 'paid', label: 'Pagantes' },
     { id: 'test', label: 'Teste' },
   ];

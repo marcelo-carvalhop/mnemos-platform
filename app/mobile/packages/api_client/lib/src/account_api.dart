@@ -11,6 +11,16 @@ class AccountApi {
   /// this an export rather than a souvenir.
   Future<Map<String, Object?>> export() => api.get('/v1/account/export');
 
+  /// O plano da conta e o limite de baralhos (null = sem limite). Vem da
+  /// carteira de IA, que já sabe o plano.
+  Future<({String tier, int? deckLimit})> plan() async {
+    final body = await api.get('/v1/credits');
+    return (
+      tier: body['tier'] as String? ?? 'gratis',
+      deckLimit: (body['deck_limit'] as num?)?.toInt(),
+    );
+  }
+
   /// Deletes the account and everything it holds. Not undoable.
   ///
   /// The confirmation is typed, not tapped, and it is sent verbatim — the

@@ -91,17 +91,17 @@ def enqueue(
     )
 
     # Carteira de IA: reserva o máximo que esta geração pode custar. Sem
-    # saldo, nada é gravado (CreditsExhausted sobe antes do INSERT).
-    if credits.has_ai_plan(session, user_id, now):
-        credits.hold(
-            session,
-            user_id,
-            credits.hold_for_generation(source_type, requested_count),
-            kind="generation",
-            ref=job_id,
-            note=_credit_note(source_type, topic, deck.name),
-            at=now,
-        )
+    # saldo, nada é gravado (CreditsExhausted sobe antes do INSERT). Vale
+    # para todos os planos: o grátis só gera com créditos comprados.
+    credits.hold(
+        session,
+        user_id,
+        credits.hold_for_generation(source_type, requested_count),
+        kind="generation",
+        ref=job_id,
+        note=_credit_note(source_type, topic, deck.name),
+        at=now,
+    )
 
     job = GenerationJob(
         id=job_id,

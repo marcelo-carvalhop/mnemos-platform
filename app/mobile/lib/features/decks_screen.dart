@@ -6,6 +6,7 @@ import 'package:store/store.dart' as store;
 
 import '../format.dart';
 import '../providers.dart';
+import '../providers_sync.dart';
 import '../providers_today.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
@@ -60,7 +61,41 @@ class _DecksScreenState extends ConsumerState<DecksScreen> {
     if (mounted) setState(() => _results = results);
   }
 
+  /// Plano grátis: até N baralhos. Sem conexão, não trava — o servidor é
+  /// ponto de encontro, não porteiro de quem está estudando offline.
+  Future<bool> _atDeckLimit() async {
+    try {
+      final plan = await ref.read(accountApiProvider).plan();
+      final limit = plan.deckLimit;
+      if (limit == null) return false;
+      final decks = await ref.read(decksProvider.future);
+      return decks.length >= limit;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _createDeck() async {
+    if (await _atDeckLimit()) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Limite do plano grátis'),
+          content: const Text(
+            'O plano grátis tem até 3 baralhos. Para criar mais, mude de plano na sua conta.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Entendi'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,

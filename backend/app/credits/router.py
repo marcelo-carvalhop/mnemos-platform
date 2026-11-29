@@ -37,7 +37,22 @@ class CreditLine(BaseModel):
     pending: bool
 
 
+class PlanOffer(BaseModel):
+    tier: str  # "essencial" | "ia"
+    label: str
+    price_cents: int
+    monthly_credits: int
+    subscription: str  # produto da assinatura (cartão)
+    one_month: str  # produto do mês avulso (Pix ou cartão)
+
+
 class WalletResponse(BaseModel):
+    # "gratis", "essencial" ou "ia". O grátis tem limite de baralhos.
+    tier: str = "gratis"
+    deck_limit: int | None = None
+    complimentary_until: datetime | None = None
+    essential_until: datetime | None = None
+    plans: list[PlanOffer] = []
     has_plan: bool
     plan_total: int
     plan_used: int
@@ -87,6 +102,28 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
         total_left=w.total_left,
         renews_on=w.renews_on,
         plan_until=user.ai_plan_until if user else None,
+        tier=w.tier,
+        deck_limit=service.FREE_DECK_LIMIT if w.tier == service.FREE else None,
+        complimentary_until=user.complimentary_until if user else None,
+        essential_until=user.essential_until if user else None,
+        plans=[
+            PlanOffer(
+                tier=service.ESSENTIAL,
+                label="Essencial",
+                price_cents=PRODUCTS["essential"].price_cents,
+                monthly_credits=service.ESSENTIAL_MONTHLY,
+                subscription="essential",
+                one_month="essential_month",
+            ),
+            PlanOffer(
+                tier=service.IA,
+                label="Com IA",
+                price_cents=PRODUCTS["plan"].price_cents,
+                monthly_credits=service.PLAN_MONTHLY,
+                subscription="plan",
+                one_month="plan_month",
+            ),
+        ],
         packs=[
             CreditPack(product=p.key, credits=p.credits, price_cents=p.price_cents, label=p.label)
             for p in PRODUCTS.values()

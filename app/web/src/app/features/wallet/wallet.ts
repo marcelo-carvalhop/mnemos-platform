@@ -65,7 +65,9 @@ import { Credits, brl, type Product } from '../../core/credits';
             }
           </p>
         } @else {
-          <p class="split">Sua conta ainda não tem o plano com IA.</p>
+          <p class="split">
+            No plano grátis a IA funciona com créditos comprados, que não expiram.
+          </p>
         }
         @if (w.total_left === 0 && w.has_plan) {
           <p class="empty">
@@ -109,33 +111,61 @@ import { Credits, brl, type Product } from '../../core/credits';
       </section>
 
       <section class="block">
-        <h2>Plano com IA</h2>
-        @if (inBeta()) {
-          <p class="note">
-            Você está no beta: o plano com IA está incluído, com {{ w.plan_total }} créditos por
-            mês. Depois do beta, ele custa {{ brl(w.plan_price_cents) }} por mês.
-          </p>
-        } @else if (planActive()) {
-          <p class="note">Plano ativo até {{ planUntil() }}.</p>
-        } @else {
-          <p class="note">
-            {{ brl(w.plan_price_cents) }} por mês, com 500 créditos de IA todo mês.
-          </p>
-          <div class="plan-actions">
-            <button type="button" [disabled]="busy() !== null" (click)="buy('plan')">
-              Assinar no cartão
-            </button>
-            @if (w.pix) {
-              <button
-                type="button"
-                class="secondary"
-                [disabled]="busy() !== null"
-                (click)="buy('plan_month')"
-              >
-                Pagar 1 mês no Pix
-              </button>
+        <h2>Seu plano</h2>
+        <p class="note">
+          <strong>{{ tierName() }}</strong>
+          @switch (w.tier) {
+            @case ('gratis') {
+              · até {{ w.deck_limit }} baralhos. A IA funciona com créditos comprados.
+            }
+            @case ('essencial') {
+              · baralhos ilimitados e {{ w.plan_total }} créditos de IA por mês{{
+                untilText(w.essential_until)
+              }}.
+            }
+            @default {
+              @if (courtesy()) {
+                · de cortesia, sem pagar: {{ w.plan_total }} créditos de IA por mês.
+              } @else {
+                · {{ w.plan_total }} créditos de IA por mês{{ untilText(w.plan_until) }}.
+              }
+            }
+          }
+        </p>
+        @if (offers().length) {
+          <div class="plans">
+            @for (plan of offers(); track plan.tier) {
+              <article class="plan">
+                <p class="plan-name">{{ plan.label }}</p>
+                <p class="price">{{ brl(plan.price_cents) }}<span class="per">/mês</span></p>
+                <ul>
+                  <li>Baralhos ilimitados</li>
+                  <li>{{ plan.monthly_credits }} créditos de IA por mês</li>
+                  <li>Celular, computador e terminal e-ink</li>
+                </ul>
+                <div class="plan-actions">
+                  <button
+                    type="button"
+                    [disabled]="busy() !== null"
+                    (click)="buy(plan.subscription)"
+                  >
+                    {{ busy() === plan.subscription ? 'Abrindo…' : 'Assinar no cartão' }}
+                  </button>
+                  @if (w.pix) {
+                    <button
+                      type="button"
+                      class="secondary"
+                      [disabled]="busy() !== null"
+                      (click)="buy(plan.one_month)"
+                    >
+                      {{ busy() === plan.one_month ? 'Abrindo…' : 'Pagar 1 mês no Pix' }}
+                    </button>
+                  }
+                </div>
+              </article>
             }
           </div>
+          <p class="note">A assinatura renova sozinha todo mês. Cancele quando quiser.</p>
         }
       </section>
 
@@ -194,15 +224,31 @@ export class WalletPage implements OnDestroy {
     const d = new Date(`${w.renews_on}T12:00:00`);
     return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1º ');
   });
-  protected readonly planActive = computed(() => {
-    const until = this.wallet()?.plan_until;
-    return !!until && new Date(until) > new Date();
+  /** Com IA sem ter pago: a cortesia de quem já usava o Mnemos antes dos planos. */
+  protected readonly courtesy = computed(() => {
+    const w = this.wallet();
+    if (!w || w.tier !== 'ia') return false;
+    const paid = w.plan_until && new Date(w.plan_until) > new Date();
+    return !paid && !!w.complimentary_until && new Date(w.complimentary_until) > new Date();
   });
-  protected readonly inBeta = computed(() => !!this.wallet()?.has_plan && !this.planActive());
-  protected readonly planUntil = computed(() => {
-    const until = this.wallet()?.plan_until;
-    return until ? new Date(until).toLocaleDateString('pt-BR') : '';
+  protected readonly tierName = computed(() => {
+    const tier = this.wallet()?.tier;
+    return tier === 'ia' ? 'Com IA' : tier === 'essencial' ? 'Essencial' : 'Grátis';
   });
+  /** Só o que é um passo acima do plano de agora. */
+  protected readonly offers = computed(() => {
+    const w = this.wallet();
+    if (!w) return [];
+    const rank = { gratis: 0, essencial: 1, ia: 2 } as const;
+    return w.plans.filter((p) => rank[p.tier] > rank[w.tier]);
+  });
+
+  protected untilText(until: string | null): string {
+    if (!until) return '';
+    const d = new Date(until);
+    if (d.getFullYear() > 2090 || d <= new Date()) return '';
+    return `, pago até ${d.toLocaleDateString('pt-BR')}`;
+  }
 
   constructor() {
     void this.credits.refresh();

@@ -19,7 +19,23 @@ export interface CreditPack {
   label: string;
 }
 
+export interface PlanOffer {
+  tier: 'essencial' | 'ia';
+  label: string;
+  price_cents: number;
+  monthly_credits: number;
+  subscription: Product;
+  one_month: Product;
+}
+
 export interface Wallet {
+  /** "gratis", "essencial" ou "ia". */
+  tier: 'gratis' | 'essencial' | 'ia';
+  /** Quantos baralhos o plano permite; null é sem limite. */
+  deck_limit: number | null;
+  complimentary_until: string | null;
+  essential_until: string | null;
+  plans: PlanOffer[];
   has_plan: boolean;
   plan_total: number;
   plan_used: number;
@@ -35,7 +51,8 @@ export interface Wallet {
   history: CreditLine[];
 }
 
-export type Product = 'plan' | 'plan_month' | 'pack_200' | 'pack_500';
+export type Product =
+  'plan' | 'plan_month' | 'essential' | 'essential_month' | 'pack_200' | 'pack_500';
 
 /**
  * A carteira de IA: saldo, preços e extrato, e o caminho para comprar.

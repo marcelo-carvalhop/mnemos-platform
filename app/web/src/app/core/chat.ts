@@ -93,7 +93,10 @@ export function chatFailure(error: unknown): ChatFailure {
       };
     }
     if (code === 'ai_plan_required') {
-      return { message: 'O chat com IA faz parte do plano com IA.', canRetry: false };
+      return {
+        message: 'A IA faz parte dos planos Essencial e Com IA. Veja na Carteira de IA.',
+        canRetry: false,
+      };
     }
     if (code === 'chat_daily_limit') {
       return {

@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.credits import service as credits
 from app.models import PaymentCheckout, PaymentEvent, User
-from app.payments.products import PRODUCTS, Product
+from app.payments.products import IA, PRODUCTS, SUBSCRIPTIONS, Product
 
 log = logging.getLogger("app.payments")
 
@@ -159,11 +159,13 @@ def _checkout_body(
 
 
 def _description(product: Product) -> str:
-    if product.recurring:
-        return f"{credits.PLAN_MONTHLY} créditos de IA por mês no Mnemos"
-    if product.grants_plan:
-        return f"Um mês de plano com IA: {credits.PLAN_MONTHLY} créditos"
-    return f"{product.credits} créditos de IA no Mnemos, sem validade"
+    if product.plan == IA:
+        what = f"{credits.PLAN_MONTHLY} créditos de IA por mês no Mnemos"
+    elif product.plan:
+        what = f"Baralhos ilimitados e {credits.ESSENTIAL_MONTHLY} créditos de IA por mês"
+    else:
+        return f"{product.credits} créditos de IA no Mnemos, sem validade"
+    return what if product.recurring else f"Um mês: {what}"
 
 
 def token_valid(received: str | None, environment: str = PRODUCTION) -> bool:
@@ -271,8 +273,8 @@ def _mark_paid(session: Session, row: PaymentCheckout, now: datetime) -> None:
         credits.grant_extra(
             session, row.user_id, product.credits, ref=row.id, note=product.label, at=now
         )
-    elif product and product.grants_plan:
-        _extend_plan(session, row.user_id, now)
+    elif product and product.plan:
+        _extend_plan(session, row.user_id, now, product.plan)
 
 
 def _checkout_paid(session: Session, checkout: dict, environment: str, now: datetime) -> str:
@@ -305,7 +307,7 @@ def _payment_received(session: Session, payment: dict, environment: str, now: da
             select(PaymentCheckout)
             .where(
                 PaymentCheckout.provider_customer_id == str(customer),
-                PaymentCheckout.product == "plan",
+                PaymentCheckout.product.in_(SUBSCRIPTIONS),
                 PaymentCheckout.environment == environment,
                 PaymentCheckout.provider_payment_id.is_(None),
                 PaymentCheckout.provider_checkout_id.is_not(None),
@@ -319,8 +321,8 @@ def _payment_received(session: Session, payment: dict, environment: str, now: da
         _link_payment(row, payment)
         if row.status == "pending":
             _mark_paid(session, row, now)
-        elif row.product == "plan" and row.status == "paid":
-            _extend_plan(session, row.user_id, now)
+        elif row.product in SUBSCRIPTIONS and row.status == "paid":
+            _extend_plan(session, row.user_id, now, PRODUCTS[row.product].plan)
         session.flush()
         return f"payment linked to {row.product}"
 
@@ -330,7 +332,7 @@ def _payment_received(session: Session, payment: dict, environment: str, now: da
         select(PaymentCheckout)
         .where(
             PaymentCheckout.provider_customer_id == str(customer),
-            PaymentCheckout.product == "plan",
+            PaymentCheckout.product.in_(SUBSCRIPTIONS),
             PaymentCheckout.environment == environment,
         )
         .order_by(PaymentCheckout.created_at.desc())
@@ -341,7 +343,7 @@ def _payment_received(session: Session, payment: dict, environment: str, now: da
     renewal = PaymentCheckout(
         id=secrets.token_hex(18),
         user_id=plan.user_id,
-        product="plan",
+        product=plan.product,
         value_cents=_cents(payment.get("value")) or plan.value_cents,
         credits=0,
         provider_customer_id=plan.provider_customer_id,
@@ -352,7 +354,7 @@ def _payment_received(session: Session, payment: dict, environment: str, now: da
     )
     _link_payment(renewal, payment)
     session.add(renewal)
-    _extend_plan(session, plan.user_id, now)
+    _extend_plan(session, plan.user_id, now, PRODUCTS[plan.product].plan)
     session.flush()
     return "plan renewed"
 
@@ -376,23 +378,27 @@ def _payment_refunded(session: Session, payment: dict, environment: str, now: da
             note=f"Reembolso: {product.label}",
             at=now,
         )
-    elif product and product.grants_plan:
+    elif product and product.plan:
         user = session.get(User, row.user_id)
-        if user is not None and user.ai_plan_until and user.ai_plan_until > now:
-            user.ai_plan_until = now
+        field = "ai_plan_until" if product.plan == IA else "essential_until"
+        until = getattr(user, field, None) if user is not None else None
+        if until and until > now:
+            setattr(user, field, now)
     session.flush()
     return f"refunded {row.product}"
 
 
-def _extend_plan(session: Session, user_id: str, paid_at: datetime) -> None:
+def _extend_plan(session: Session, user_id: str, paid_at: datetime, plan: str | None) -> None:
     # Idempotente por natureza: o mesmo pagamento avisado duas vezes chega ao
     # mesmo "pago até", em vez de somar dois meses.
     user = session.get(User, user_id)
-    if user is None:
+    if user is None or plan is None:
         return
+    field = "ai_plan_until" if plan == IA else "essential_until"
     until = paid_at + PLAN_PERIOD
-    if user.ai_plan_until is None or user.ai_plan_until < until:
-        user.ai_plan_until = until
+    current = getattr(user, field)
+    if current is None or current < until:
+        setattr(user, field, until)
     session.flush()
 
 

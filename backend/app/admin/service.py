@@ -32,7 +32,6 @@ from app.admin.schemas import (
     Subscription,
 )
 from app.auth.service import invite_hash, invite_hint
-from app.config import get_settings
 from app.credits import service as credits
 from app.models import (
     AdminEvent,
@@ -49,7 +48,7 @@ from app.models import (
     User,
 )
 from app.payments import service as payments
-from app.payments.products import PRODUCTS
+from app.payments.products import PRODUCTS, SUBSCRIPTIONS
 
 TZ = credits.TZ
 TZ_NAME = "America/Sao_Paulo"
@@ -101,8 +100,8 @@ def audit_line(ev: AdminEvent) -> AuditLine:
 def payment_line(row: PaymentCheckout, email: str) -> PaymentLine:
     product = PRODUCTS.get(row.product)
     label = product.label if product else row.product
-    if row.product == "plan" and row.provider_checkout_id is None:
-        label = "Plano com IA · renovação"
+    if row.product in SUBSCRIPTIONS and row.provider_checkout_id is None:
+        label = f"{label} · renovação"
     return PaymentLine(
         id=row.id,
         at=row.created_at,
@@ -122,12 +121,18 @@ def payment_line(row: PaymentCheckout, email: str) -> PaymentLine:
     )
 
 
+def _paid(user: User, now: datetime) -> bool:
+    return any(u and u > now for u in (user.ai_plan_until, user.essential_until))
+
+
 def _plan_label(user: User, now: datetime) -> str:
     if user.ai_plan_until and user.ai_plan_until > now:
         return "Com IA"
-    if get_settings().beta_unlimited_generation and user.email:
-        return "Beta com IA"
-    return "Essencial"
+    if user.complimentary_until and user.complimentary_until > now:
+        return "Cortesia (Com IA)"
+    if user.essential_until and user.essential_until > now:
+        return "Essencial"
+    return "Grátis"
 
 
 def _payments_with_email(session: Session, *conds, limit: int = 100) -> list[PaymentLine]:
@@ -165,7 +170,10 @@ def invite_summaries(session: Session, now: datetime) -> list[InviteSummary]:
     paying = dict(
         session.execute(
             select(User.invite_id, func.count(User.id))
-            .where(User.ai_plan_until > now, User.payments_sandbox.is_(False))
+            .where(
+                or_(User.ai_plan_until > now, User.essential_until > now),
+                User.payments_sandbox.is_(False),
+            )
             .group_by(User.invite_id)
         ).all()
     )
@@ -410,12 +418,14 @@ def accounts(
     def kind(user: User) -> str:
         if user.payments_sandbox:
             return "test"
-        if user.ai_plan_until and user.ai_plan_until > now:
+        if _paid(user, now):
             return "paid"
-        return "beta"
+        if user.complimentary_until and user.complimentary_until > now:
+            return "courtesy"
+        return "free"
 
     rows: list[AccountRow] = []
-    counts = {"all": 0, "beta": 0, "paid": 0, "test": 0}
+    counts = {"all": 0, "free": 0, "courtesy": 0, "paid": 0, "test": 0}
     for user, invite_label in pairs:
         k = kind(user)
         counts["all"] += 1
@@ -430,7 +440,7 @@ def accounts(
                 invite=invite_label or "Sem convite",
                 plan=plan,
                 credits_used=int(used.get(user.id) or 0),
-                credits_total=credits.PLAN_MONTHLY if plan != "Essencial" else 0,
+                credits_total=credits.ALLOWANCE[credits.tier_of(user, now)],
                 reviews_7d=int(reviews.get(user.id, 0)),
                 last_active=last.get(user.id),
                 test=user.payments_sandbox,
@@ -560,8 +570,10 @@ def payments_page(
             net_cents=mix_by.get(key, (0, 0))[1],
         )
         for key, label in (
-            ("plan", "Plano com IA, mensal no cartão"),
-            ("plan_month", "Plano com IA, 1 mês avulso"),
+            ("plan", "Com IA, mensal no cartão"),
+            ("plan_month", "Com IA, 1 mês avulso"),
+            ("essential", "Essencial, mensal no cartão"),
+            ("essential_month", "Essencial, 1 mês avulso"),
             ("pack_200", "Pacote +200"),
             ("pack_500", "Pacote +500"),
         )
@@ -575,9 +587,9 @@ def payments_page(
             .join(User, User.id == PaymentCheckout.user_id)
             .where(
                 env,
-                PaymentCheckout.product == "plan",
+                PaymentCheckout.product.in_(SUBSCRIPTIONS),
                 PaymentCheckout.status == "paid",
-                User.ai_plan_until > now,
+                or_(User.ai_plan_until > now, User.essential_until > now),
             )
         ).scalar_one()
     )
@@ -619,14 +631,21 @@ def payments_page(
             PaymentCheckout.product,
             func.min(PaymentCheckout.paid_at),
             User.ai_plan_until,
+            User.essential_until,
         )
         .join(User, User.id == PaymentCheckout.user_id)
         .where(
             env,
-            PaymentCheckout.product.in_(("plan", "plan_month")),
+            PaymentCheckout.product.in_(("plan", "plan_month", "essential", "essential_month")),
             PaymentCheckout.status == "paid",
         )
-        .group_by(PaymentCheckout.user_id, User.email, PaymentCheckout.product, User.ai_plan_until)
+        .group_by(
+            PaymentCheckout.user_id,
+            User.email,
+            PaymentCheckout.product,
+            User.ai_plan_until,
+            User.essential_until,
+        )
         .order_by(func.min(PaymentCheckout.paid_at).desc())
         .limit(100)
     ).all()
@@ -636,17 +655,17 @@ def payments_page(
             email=email or "",
             product=product,
             since=since,
-            until=until,
+            until=(until := ia_until if product.startswith("plan") else ess_until),
             active=bool(until and until > now),
         )
-        for uid, email, product, since, until in subs_rows
+        for uid, email, product, since, ia_until, ess_until in subs_rows
     ]
     return PaymentsPage(
         environment=environment,
         revenue_net_cents=int(net_total),
         revenue_gross_cents=int(gross),
         subscribers=subscribers,
-        one_month=mix_by.get("plan_month", (0, 0))[0],
+        one_month=mix_by.get("plan_month", (0, 0))[0] + mix_by.get("essential_month", (0, 0))[0],
         packs_sold=packs_sold,
         pack_credits=pack_credits,
         pending_count=int(pending_count),

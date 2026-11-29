@@ -30,9 +30,16 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import AiCreditEntry, User
-from app.quota import service as quota
 
-PLAN_MONTHLY = 500
+PLAN_MONTHLY = 500  # plano com IA
+ESSENTIAL_MONTHLY = 50  # plano Essencial
+# O plano grátis não tem créditos (pode comprar pacotes) e tem um limite de
+# baralhos, que os aplicativos fazem valer.
+FREE_DECK_LIMIT = 3
+IA = "ia"
+ESSENTIAL = "essencial"
+FREE = "gratis"
+ALLOWANCE = {IA: PLAN_MONTHLY, ESSENTIAL: ESSENTIAL_MONTHLY, FREE: 0}
 PAGES_PER_CREDIT = 10
 CHAT_COST = 1
 # A reserva de uma geração de PDF cobre a leitura do máximo de páginas (100).
@@ -50,8 +57,13 @@ class CreditsExhausted(Exception):
         self.available = available
 
 
+class PlanRequired(CreditsExhausted):
+    """Sem plano com créditos e sem créditos comprados: a IA é dos planos pagos."""
+
+
 @dataclass(frozen=True)
 class Wallet:
+    tier: str
     has_plan: bool
     plan_total: int
     plan_used: int
@@ -71,13 +83,29 @@ def renews_on(at: datetime) -> date:
     return date(local.year + (local.month == 12), local.month % 12 + 1, 1)
 
 
+def _active(until: datetime | None, at: datetime) -> bool:
+    return bool(until and until > at)
+
+
+def tier_of(user: User | None, at: datetime | None = None) -> str:
+    """O plano da conta agora: com IA (pago ou cortesia), Essencial ou grátis."""
+    at = at or datetime.now(UTC)
+    if user is None:
+        return FREE
+    if _active(user.ai_plan_until, at) or _active(user.complimentary_until, at):
+        return IA
+    if _active(user.essential_until, at):
+        return ESSENTIAL
+    return FREE
+
+
+def tier(session: Session, user_id: str, at: datetime | None = None) -> str:
+    return tier_of(session.get(User, user_id), at)
+
+
 def has_ai_plan(session: Session, user_id: str, at: datetime | None = None) -> bool:
-    """No beta, toda conta com e-mail tem o plano com IA. Depois, quem assina."""
-    if quota.plan_for(session, user_id) == quota.BETA:
-        return True
-    user = session.get(User, user_id)
-    until = getattr(user, "ai_plan_until", None) if user else None
-    return bool(until and until > (at or datetime.now(UTC)))
+    """Um plano que dá créditos todo mês (Essencial ou com IA)."""
+    return ALLOWANCE[tier(session, user_id, at)] > 0
 
 
 def generation_cost(cards: int, pages: int = 0) -> int:
@@ -100,17 +128,19 @@ def _sum(session: Session, user_id: str, *conds) -> int:
 
 def wallet(session: Session, user_id: str, at: datetime | None = None) -> Wallet:
     at = at or datetime.now(UTC)
-    plan = has_ai_plan(session, user_id, at)
+    current = tier(session, user_id, at)
+    total = ALLOWANCE[current]
+    plan = total > 0
     spent = -_sum(
         session,
         user_id,
         AiCreditEntry.source == PLAN,
         AiCreditEntry.period_key == period_key(at),
     )
-    total = PLAN_MONTHLY if plan else 0
     plan_left = max(0, total - spent)
     extra_left = max(0, _sum(session, user_id, AiCreditEntry.source == EXTRA))
     return Wallet(
+        tier=current,
         has_plan=plan,
         plan_total=total,
         plan_used=min(spent, total) if plan else spent,
@@ -140,6 +170,8 @@ def _spend(
 ) -> None:
     w = wallet(session, user_id, at)
     if amount > w.total_left and not force:
+        if not w.has_plan and w.extra_left == 0:
+            raise PlanRequired(amount, 0)
         raise CreditsExhausted(amount, w.total_left)
     from_plan = min(amount, w.plan_left)
     from_extra = amount - from_plan

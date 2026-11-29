@@ -1,0 +1,178 @@
+"""Os planos: grátis (3 baralhos, sem créditos), Essencial (50 créditos por
+mês) e com IA (500). Quem já tinha conta fica com o com IA de cortesia. E o
+cadastro aberto, com convite opcional."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.auth import service as auth
+from app.config import get_settings
+from app.credits import service as credits
+from app.db import SessionLocal
+from app.main import app
+from app.models import PaymentCheckout, User
+from app.payments import service as payments
+from tests.test_credits import deck_of, member
+
+pytestmark = pytest.mark.real_tiers
+client = TestClient(app)
+
+
+class FakeClient:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def post(self, path, json):
+        class R:
+            status_code = 200
+
+            def json(self_inner):
+                return {"id": f"chk_{uuid.uuid4().hex[:10]}", "link": "https://pay/x"}
+
+        return R()
+
+
+@pytest.fixture(autouse=True)
+def asaas(monkeypatch):
+    monkeypatch.setattr(get_settings(), "beta_unlimited_generation", True)
+    monkeypatch.setattr(get_settings(), "asaas_api_key", "chave")
+    monkeypatch.setattr(payments, "_client", lambda environment="production": FakeClient())
+
+
+def set_user(user_id: str, **fields) -> None:
+    with SessionLocal() as session:
+        user = session.get(User, user_id)
+        for key, value in fields.items():
+            setattr(user, key, value)
+        session.commit()
+
+
+def generate(headers: dict, user_id: str):
+    return client.post(
+        "/v1/generation/jobs",
+        headers=headers,
+        json={
+            "source_type": "topic",
+            "topic": "Fotossíntese",
+            "target_deck_id": deck_of(user_id),
+            "requested_count": 8,
+        },
+    )
+
+
+def test_a_new_account_is_free_without_credits():
+    user_id, headers = member()
+    wallet = client.get("/v1/credits", headers=headers).json()
+    assert (wallet["tier"], wallet["plan_total"], wallet["deck_limit"]) == ("gratis", 0, 3)
+    r = generate(headers, user_id)
+    assert r.status_code == 402
+    assert r.json()["detail"]["code"] == "ai_plan_required"
+
+
+def test_free_generates_with_bought_credits():
+    user_id, headers = member()
+    with SessionLocal() as session:
+        credits.grant_extra(session, user_id, 200, ref="pack-x", note="+200")
+        session.commit()
+    assert generate(headers, user_id).status_code == 202
+    wallet = client.get("/v1/credits", headers=headers).json()
+    assert wallet["total_left"] == 200 - 8
+
+
+def test_essential_has_50_a_month_and_no_deck_limit():
+    user_id, headers = member()
+    set_user(user_id, essential_until=datetime.now(UTC) + timedelta(days=10))
+    wallet = client.get("/v1/credits", headers=headers).json()
+    assert (wallet["tier"], wallet["plan_total"], wallet["deck_limit"]) == ("essencial", 50, None)
+    assert [p["tier"] for p in wallet["plans"]] == ["essencial", "ia"]
+    assert wallet["plans"][0]["price_cents"] == 990
+
+
+def test_courtesy_is_the_ai_plan_until_it_ends():
+    user_id, headers = member()
+    set_user(user_id, complimentary_until=datetime(2100, 1, 1, tzinfo=UTC))
+    assert client.get("/v1/credits", headers=headers).json()["plan_total"] == 500
+    set_user(user_id, complimentary_until=datetime.now(UTC) - timedelta(minutes=1))
+    assert client.get("/v1/credits", headers=headers).json()["tier"] == "gratis"
+
+
+def test_paying_for_essential_unlocks_it_and_a_refund_ends_it():
+    user_id, headers = member()
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "essential_month"})
+    assert r.status_code == 200
+    with SessionLocal() as session:
+        provider = session.get(PaymentCheckout, r.json()["id"]).provider_checkout_id
+        now = datetime.now(UTC)
+        payments.handle_event(
+            session,
+            {"id": f"e{uuid.uuid4().hex}", "event": "CHECKOUT_PAID", "checkout": {"id": provider}},
+            now=now,
+        )
+        payments.handle_event(
+            session,
+            {
+                "id": f"e{uuid.uuid4().hex}",
+                "event": "PAYMENT_CONFIRMED",
+                "payment": {"id": "pay_e1", "checkoutSession": provider, "netValue": 9.41},
+            },
+            now=now,
+        )
+        session.commit()
+    assert client.get("/v1/credits", headers=headers).json()["tier"] == "essencial"
+    with SessionLocal() as session:
+        payments.handle_event(
+            session,
+            {
+                "id": f"e{uuid.uuid4().hex}",
+                "event": "PAYMENT_REFUNDED",
+                "payment": {"id": "pay_e1"},
+            },
+        )
+        session.commit()
+    assert client.get("/v1/credits", headers=headers).json()["tier"] == "gratis"
+
+
+def test_chat_without_a_plan_asks_for_one():
+    _, headers = member()
+    r = client.post(
+        "/v1/chat",
+        headers=headers,
+        json={"messages": [{"role": "user", "content": "Oi"}], "context": {}},
+    )
+    if r.status_code == 503:
+        pytest.skip("chat sem modelo configurado neste ambiente")
+    assert r.status_code == 402
+    assert r.json()["detail"]["code"] == "ai_plan_required"
+
+
+def test_open_signup_takes_an_optional_invite(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "invite_code", "CODIGO-VALIDO-1")
+    monkeypatch.setattr(settings, "open_signup", True)
+    monkeypatch.setattr(settings, "require_email_verification", False)
+    assert client.get("/v1/auth/options").json()["invite_required"] is False
+
+    body = {
+        "email": f"{uuid.uuid4().hex[:8]}@example.com",
+        "password": "senha-boa-1",
+        "device_id": str(uuid.uuid4()),
+    }
+    assert client.post("/v1/auth/register", json=body).json()["status"] == "signed_in"
+    # Um código digitado errado ainda é avisado.
+    wrong = {**body, "email": f"x{body['email']}", "invite_code": "ERRADO"}
+    assert client.post("/v1/auth/register", json=wrong).status_code in (400, 403)
+
+    monkeypatch.setattr(settings, "open_signup", False)
+    closed = {**body, "email": f"y{body['email']}"}
+    assert client.post("/v1/auth/register", json=closed).status_code in (400, 403)
+    # Anônimo continua fechado: sem e-mail, sem conta.
+    with SessionLocal() as session, pytest.raises(auth.AccountRequired):
+        auth.register_device(session, device_id=str(uuid.uuid4()), platform="web", attested=True)

@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     # REQUIRE_INVITE turns the mode on when every code is in the table.
     invite_code: str = ""
     require_invite: bool = False
+    # Cadastro aberto (plano grátis): o convite vira opcional e só registra de
+    # onde a pessoa veio. A conta continua precisando de e-mail (sem contas
+    # anônimas), que é o que `invite_only` também garante.
+    open_signup: bool = False
     # Beta: accounts with an email generate without a quota (plan "beta").
     # Spend is capped outside the app, in the Anthropic console; a monthly
     # ceiling per account still stops a runaway client.
@@ -127,6 +131,11 @@ class Settings(BaseSettings):
     @property
     def invite_only(self) -> bool:
         return self.require_invite or any(code.strip() for code in self.invite_code.split(","))
+
+    @property
+    def invite_required(self) -> bool:
+        """Criar conta exige um código válido."""
+        return self.invite_only and not self.open_signup
 
     def google_credentials(self) -> dict:
         import json

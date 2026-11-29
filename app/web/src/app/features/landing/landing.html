@@ -3,7 +3,7 @@
   @if (inviteOnly()) {
     Beta fechado: quem tem convite testa o Mnemos com IA antes de todo mundo.
   } @else {
-    O Mnemos está aberto para todos. Teste um mês grátis.
+    Agora aberto para todos: crie sua conta grátis.
   }
 </div>
 
@@ -73,7 +73,7 @@
           @if (inviteOnly()) {
             No beta, quem entra com convite usa tudo, com IA, sem pagar.
           } @else {
-            O primeiro mês é grátis. A IA que escreve por você é um plano à parte.
+            Comece grátis. A IA que escreve os cards vem nos planos pagos.
           }
         </p>
       </div>
@@ -509,72 +509,51 @@
   <section id="planos" class="wrap section-tight">
     <p class="eyebrow accent">Planos</p>
     <h2 class="title plans-title">
-      Um mês para testar.<br /><span class="quiet">A IA quando quiser.</span>
+      Comece grátis.<br /><span class="quiet">Assine quando precisar.</span>
     </h2>
     <div class="plans">
       <article class="plan">
-        <p class="eyebrow">Essencial</p>
-        <p class="price">R$ 15,90<span class="per">/mês</span></p>
-        <p class="muted">O primeiro mês é grátis, para testar.</p>
+        <p class="eyebrow">Grátis</p>
+        <p class="price">R$ 0</p>
+        <p class="muted">Para conhecer o Mnemos, sem cartão.</p>
         <ul>
-          <li>Cards e baralhos sem limite, escritos por você</li>
+          <li>Até 3 baralhos, escritos por você</li>
           <li>Revisão com cronograma no celular e no navegador</li>
-          <li>Uma geração por IA para experimentar</li>
+          <li>Terminal e-ink, se você tiver um</li>
           <li>Exportar e apagar seus dados, sempre</li>
+        </ul>
+      </article>
+      <article class="plan">
+        <p class="eyebrow">Essencial</p>
+        <p class="price">R$ 9,90<span class="per">/mês</span></p>
+        <p class="muted">Para estudar tudo o que você precisa.</p>
+        <ul>
+          <li>Tudo do Grátis</li>
+          <li>Baralhos sem limite</li>
+          <li>50 créditos de IA por mês</li>
+          <li>Cards gerados de assunto, texto, foto ou PDF</li>
         </ul>
       </article>
       <article class="plan-ai">
         <div class="plan ai">
           <div class="plan-head">
             <p class="eyebrow ai-text">Com IA</p>
-            <span class="soon">Abre depois do beta</span>
           </div>
           <p class="price">R$ 29,90<span class="per">/mês</span></p>
-          <p class="muted">Hoje, só para quem entrou com convite.</p>
+          <p class="muted">Para quem cria cards com IA toda semana.</p>
           <ul>
             <li>Tudo do Essencial</li>
-            <li>Cards gerados de assunto, texto, foto ou PDF</li>
-            <li>Uma IA para tirar dúvidas enquanto você estuda</li>
             <li>500 créditos de IA por mês</li>
+            <li>Uma IA para tirar dúvidas enquanto você estuda</li>
             <li>Geração que falha não gasta crédito</li>
           </ul>
-          @if (waitState() === 'done') {
-            <p class="wait-done" role="status">
-              Pronto. Avisamos <strong>{{ waitEmail().trim() }}</strong> quando abrir.
-            </p>
-          } @else {
-            <form class="wait" (submit)="notifyMe($event)">
-              <label class="mn-sr-only" for="wait-email">Seu e-mail</label>
-              <input
-                id="wait-email"
-                type="email"
-                name="email"
-                autocomplete="email"
-                placeholder="seu@email.com"
-                required
-                [ngModel]="waitEmail()"
-                (ngModelChange)="waitEmail.set($event)"
-                [disabled]="waitState() === 'busy'"
-              />
-              <button
-                type="submit"
-                class="pill dark"
-                [disabled]="waitState() === 'busy' || !waitEmail().includes('@')"
-              >
-                {{ waitState() === 'busy' ? 'Um momento…' : 'Avise-me' }}
-              </button>
-            </form>
-            <p class="wait-note">
-              @if (waitState() === 'error') {
-                <span role="alert">{{ waitProblem() }}</span>
-              } @else {
-                Um e-mail quando abrir, e só.
-              }
-            </p>
-          }
         </div>
       </article>
     </div>
+    <p class="plans-note muted">
+      Assine pelo app, no cartão ou no Pix. Precisa de mais IA? Pacotes de créditos avulsos, que não
+      expiram.
+    </p>
   </section>
 
   <!-- Perguntas -->
@@ -597,9 +576,9 @@
       <details>
         <summary>Quanto custa?<span class="plus" aria-hidden="true">+</span></summary>
         <p>
-          O Essencial custa R$ 15,90 por mês, e o primeiro mês é grátis. O plano com IA custa R$
-          29,90 por mês, com 500 créditos de IA, e abre quando o beta acabar. Durante o beta, quem
-          entra com convite usa tudo, com IA, sem pagar.
+          O Grátis não custa nada e tem até 3 baralhos. O Essencial custa R$ 9,90 por mês, com
+          baralhos sem limite e 50 créditos de IA. O Com IA custa R$ 29,90 por mês, com 500 créditos
+          de IA e o chat para tirar dúvidas. Cada card que a IA escreve usa 1 crédito.
         </p>
       </details>
       <details>

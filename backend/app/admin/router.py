@@ -93,7 +93,7 @@ def accounts(
     admin: CurrentAdmin,
     session: DbSession,
     q: str = Query("", max_length=200),
-    filter: Literal["all", "beta", "paid", "test"] = "all",
+    filter: Literal["all", "free", "courtesy", "paid", "test"] = "all",
 ) -> AccountList:
     return service.accounts(session, q, filter)
 

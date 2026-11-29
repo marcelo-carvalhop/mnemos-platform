@@ -1541,3 +1541,9 @@ details p {
     transition: none;
   }
 }
+
+.plans-note {
+  margin: 20px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+}

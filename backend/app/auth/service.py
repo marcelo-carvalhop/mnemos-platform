@@ -415,7 +415,9 @@ def register(
     # addresses exist. On an open server a code is optional, and still
     # recorded when it is a real one.
     invite = find_invite(session, invite_code, now=now)
-    if invite is None and settings.invite_only:
+    # Com cadastro aberto o convite é opcional, mas um código digitado errado
+    # ainda é avisado: a pessoa achava que tinha um.
+    if invite is None and (settings.invite_required or normalise_invite(invite_code or "")):
         raise InviteInvalid("invalid invite code")
     invite_id = invite.id if invite is not None else None
 

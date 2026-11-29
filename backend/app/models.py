@@ -69,6 +69,15 @@ class User(Base):
     # Plano com IA pago: vale até esta data (cada pagamento da assinatura
     # empurra para frente). No beta toda conta com e-mail já tem o plano.
     ai_plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Plano Essencial pago: vale até esta data, como o de cima.
+    essential_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Cortesia: o plano com IA sem pagar, para quem já usava o Mnemos antes
+    # dos planos. Vale até esta data; encerrar é pôr uma data.
+    complimentary_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # Conta de teste (marcada no admin): paga no sandbox do Asaas, e o que ela
     # gasta ou compra fica fora da receita e dos números de uso.
     payments_sandbox: Mapped[bool] = mapped_column(

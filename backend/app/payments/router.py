@@ -17,7 +17,7 @@ log = logging.getLogger("app.payments")
 
 
 class CheckoutRequest(BaseModel):
-    product: Literal["plan", "plan_month", "pack_200", "pack_500"]
+    product: Literal["plan", "plan_month", "essential", "essential_month", "pack_200", "pack_500"]
 
 
 class CheckoutResponse(BaseModel):

@@ -84,7 +84,7 @@ import { Sync } from '../../core/sync';
         {{
           inviteRequired()
             ? 'No beta, quem entra com convite usa o Mnemos com IA, sem pagar.'
-            : 'O primeiro mês é grátis, para testar.'
+            : 'O plano grátis não pede cartão. Assine só se precisar de mais.'
         }}
       </p>
     </aside>
@@ -128,20 +128,26 @@ import { Sync } from '../../core/sync';
             }}
           </p>
 
-          @if (creating() && inviteRequired()) {
+          @if (creating() && (inviteRequired() || showInvite())) {
             <label>
-              <span>Código de convite</span>
+              <span>{{
+                inviteRequired() ? 'Código de convite' : 'Código de convite (opcional)'
+              }}</span>
               <input
                 type="text"
                 name="invite"
                 autocomplete="off"
                 autocapitalize="none"
                 spellcheck="false"
-                required
+                [required]="inviteRequired()"
                 [(ngModel)]="invite"
                 [disabled]="busy()"
               />
             </label>
+          } @else if (creating()) {
+            <button type="button" class="forgot" (click)="showInvite.set(true)">
+              Tenho um código de convite
+            </button>
           }
 
           <label>
@@ -243,6 +249,8 @@ export class SignIn {
    * que um cadastro recusado sem explicação num fechado.
    */
   protected readonly inviteRequired = signal(true);
+  /** Cadastro aberto: o convite é opcional, escondido atrás de um link. */
+  protected readonly showInvite = signal(false);
 
   protected readonly valid = computed(
     () =>
@@ -253,7 +261,12 @@ export class SignIn {
 
   constructor() {
     // "Tenho um convite" na landing abre direto em criar conta.
-    if (this.route.snapshot.queryParamMap.has('convite')) this.creating.set(true);
+    const params = this.route.snapshot.queryParamMap;
+    if (params.has('convite')) {
+      this.creating.set(true);
+      this.showInvite.set(true);
+    }
+    if (params.has('criar')) this.creating.set(true);
     this.session
       .options()
       .then((o) => this.inviteRequired.set(o.invite_required))
