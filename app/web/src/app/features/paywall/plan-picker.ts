@@ -51,7 +51,7 @@ interface Option {
             (click)="selected.set(o.id)"
           >
             @if (o.badge) {
-              <span class="badge">{{ o.badge }}</span>
+              <span class="badge" [class.ai]="o.id === 'ia'">{{ o.badge }}</span>
             }
             <span class="dot" aria-hidden="true"></span>
             <span class="what">

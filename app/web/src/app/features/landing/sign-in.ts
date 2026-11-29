@@ -145,7 +145,7 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
             }}
           </p>
 
-          @if (creating() && (inviteRequired() || showInvite())) {
+          @if (creating() && inviteRequired()) {
             <label>
               <span>{{
                 inviteRequired() ? 'Código de convite' : 'Código de convite (opcional)'
@@ -161,10 +161,6 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
                 [disabled]="busy()"
               />
             </label>
-          } @else if (creating()) {
-            <button type="button" class="forgot" (click)="showInvite.set(true)">
-              Tenho um código de convite
-            </button>
           }
 
           <label>
@@ -201,6 +197,31 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
               >
             }
           </label>
+
+          <!-- Convite opcional (cadastro aberto): um link discreto, que vira campo. -->
+          @if (creating() && !inviteRequired()) {
+            @if (showInvite()) {
+              <label>
+                <span>{{
+                  inviteRequired() ? 'Código de convite' : 'Código de convite (opcional)'
+                }}</span>
+                <input
+                  type="text"
+                  name="invite"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  [required]="inviteRequired()"
+                  [(ngModel)]="invite"
+                  [disabled]="busy()"
+                />
+              </label>
+            } @else {
+              <button type="button" class="invite-link" (click)="showInvite.set(true)">
+                Tem um código de convite?
+              </button>
+            }
+          }
 
           @if (problem(); as message) {
             <p class="problem" role="alert">

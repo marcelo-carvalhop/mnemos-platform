@@ -48,34 +48,9 @@ export type PaywallReason = 'ai' | 'credits' | 'decks';
         </svg>
       </button>
 
-      <header class="top">
-        <p class="kicker">{{ kicker() }}</p>
-        <h2 id="paywall-title">{{ title() }}</h2>
-        <p class="lede">{{ lede() }}</p>
-      </header>
-
-      @if (reason() !== 'decks') {
-        <ul class="gains" aria-label="O que a IA faz por você">
-          <li>
-            <span class="ico" aria-hidden="true">✦</span>
-            <span
-              ><strong>Cards prontos em segundos</strong> de um assunto, texto, foto ou PDF.</span
-            >
-          </li>
-          <li>
-            <span class="ico" aria-hidden="true">✓</span>
-            <span><strong>Você aprova cada um</strong> antes de ele ir para o baralho.</span>
-          </li>
-          <li>
-            <span class="ico" aria-hidden="true">↺</span>
-            <span><strong>Geração que falha não gasta</strong> crédito.</span>
-          </li>
-        </ul>
-      }
+      <h2 id="paywall-title" class="sr">{{ title() }}</h2>
 
       <app-plan-picker [reason]="reason()" [mode]="reason() === 'credits' ? 'packs' : 'plans'" />
-
-      <button type="button" class="later" (click)="close()">{{ laterLabel() }}</button>
     </section>
   `,
 })
@@ -88,13 +63,6 @@ export class Paywall {
   readonly cards = input<number>(0);
   readonly closed = output<void>();
 
-  protected readonly kicker = computed(() =>
-    this.reason() === 'decks'
-      ? 'Plano grátis: até 3 baralhos'
-      : this.reason() === 'credits'
-        ? 'Abastecer a carteira'
-        : 'Gerar com IA',
-  );
   protected readonly title = computed(() => {
     const subject = this.subject().replace(/\s+/g, ' ').trim();
     if (this.reason() === 'decks') return 'Seu próximo baralho está a um passo';
@@ -104,16 +72,6 @@ export class Paywall {
     }
     return 'Deixe a IA escrever seus cards';
   });
-  protected readonly lede = computed(() => {
-    if (this.reason() === 'decks')
-      return 'Com o Essencial seus baralhos não têm limite, e você ainda ganha 50 créditos de IA por mês.';
-    if (this.reason() === 'credits')
-      return 'Ler um PDF ou foto precisa de créditos. Abasteça a carteira e continue de onde parou.';
-    return 'Escolha um plano e gere agora. O que você escreveu aqui continua aqui.';
-  });
-  protected readonly laterLabel = computed(() =>
-    this.reason() === 'decks' ? 'Agora não' : 'Agora não, vou escrever eu mesmo',
-  );
 
   constructor() {
     effect(() => this.sheet()?.nativeElement.focus());

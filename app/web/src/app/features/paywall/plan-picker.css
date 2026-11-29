@@ -32,8 +32,8 @@
   border-color: var(--mn-accent-60);
 }
 .option.on {
-  border-color: #6a7cf0;
-  box-shadow: 0 0 0 3px rgba(106, 124, 240, 0.16);
+  border-color: var(--mn-accent);
+  box-shadow: 0 0 0 3px rgba(15, 28, 61, 0.1);
 }
 .badge {
   position: absolute;
@@ -44,7 +44,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #fff;
-  background: linear-gradient(90deg, #e14fb8, #6a7cf0);
+  background: var(--mn-accent);
   border-radius: 999px;
   padding: 3px 10px;
 }
@@ -57,7 +57,7 @@
   box-sizing: border-box;
 }
 .option.on .dot {
-  border: 6px solid #6a7cf0;
+  border: 6px solid var(--mn-accent);
 }
 .what {
   flex: 1;
@@ -128,16 +128,15 @@
   min-height: 56px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(90deg, #d24fb3, #6a7cf0);
-  color: #fff;
+  background: var(--mn-accent);
+  color: var(--mn-text-on-accent);
+  font-family: inherit;
   font-weight: 600;
   font-size: 16px;
-  font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 12px 28px -12px rgba(106, 124, 240, 0.7);
 }
 .pay:hover {
-  filter: brightness(1.05);
+  background: var(--mn-accent-hover);
 }
 .pay:disabled {
   opacity: 0.7;
@@ -167,4 +166,7 @@
   .desc {
     font-size: 12px;
   }
+}
+.badge.ai {
+  background: linear-gradient(90deg, #e14fb8, #6a7cf0);
 }

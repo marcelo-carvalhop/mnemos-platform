@@ -371,3 +371,21 @@ small {
   font-size: 13px;
   color: var(--mn-text-muted);
 }
+
+.invite-link {
+  align-self: flex-start;
+  margin: -4px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mn-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.invite-link:hover {
+  color: var(--mn-text);
+}
