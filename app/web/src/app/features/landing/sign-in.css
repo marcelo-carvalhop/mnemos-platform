@@ -394,6 +394,8 @@ small {
   display: flex;
   justify-content: center;
   min-height: 44px;
+  /* Mesmo espaço (~32 px) entre o texto, o botão, a linha e o E-mail. */
+  margin-top: 4px;
 }
 .or {
   display: flex;
