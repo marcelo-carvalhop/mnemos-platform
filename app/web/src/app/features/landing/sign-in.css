@@ -393,7 +393,8 @@ small {
 .google-slot {
   display: flex;
   justify-content: center;
-  min-height: 44px;
+  min-height: 48px;
+  box-sizing: border-box;
   /* Mesmo espaço (~32 px) entre o texto, o botão, a linha e o E-mail. */
   padding-top: 4px;
 }
