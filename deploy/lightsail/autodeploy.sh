@@ -2,9 +2,11 @@
 # Continuous deployment of `main`, pulled by the server (cron, every 3 min).
 #
 # The AWS project's SCP forbids IAM OIDC providers, so GitHub cannot be given
-# AWS access to open the firewall for a push-based deploy. Pulling needs no
-# secret at all: the repository is public, and the server only reads the
-# GitHub API and the source tarball.
+# AWS access to open the firewall for a push-based deploy, so the server pulls.
+# The repository is private: the server reads it with a fine-grained GitHub
+# token that can only *read* this one repository (Contents and Actions, read),
+# kept in /opt/mnemos/autodeploy.env as GITHUB_TOKEN=... (mode 600). Without
+# it, a public repository still works.
 #
 # A commit is deployed only when every GitHub Actions run for it has
 # finished and none failed. A commit with no runs (paths the CI ignores) is
@@ -14,7 +16,7 @@
 #   autodeploy.sh --ref dev --force   # deploy another branch now, ignoring CI
 set -euo pipefail
 
-REPO="${MNEMOS_REPO:-marcelo-carvalhop/mnemos-platform}"
+REPO="${MNEMOS_REPO:-bortolinipedro/mnemos}"
 REF=main
 FORCE=0
 while [ $# -gt 0 ]; do
@@ -32,11 +34,18 @@ NODE_IMAGE="node:22.23.5-alpine"
 API="https://api.github.com/repos/$REPO"
 log() { echo "$(date -u +%FT%TZ) [autodeploy] $*"; }
 
+TOKEN=""
+if [ -r "$ROOT/autodeploy.env" ]; then
+  TOKEN=$(sed -n 's/^GITHUB_TOKEN=//p' "$ROOT/autodeploy.env" | tr -d "\r'\" ")
+fi
+AUTH=()
+[ -n "$TOKEN" ] && AUTH=(-H "Authorization: Bearer $TOKEN")
+
 exec 9>/tmp/mnemos-autodeploy.lock
 flock -n 9 || exit 0
 command -v jq >/dev/null || { log "jq not installed"; exit 1; }
 
-gh() { curl -fsS -H "Accept: application/vnd.github+json" "$API/$1"; }
+gh() { curl -fsS "${AUTH[@]}" -H "Accept: application/vnd.github+json" "$API/$1"; }
 
 COMMIT=$(gh "commits/$REF")
 SHA=$(jq -r .sha <<<"$COMMIT")
@@ -70,7 +79,9 @@ log "deploying $REF ${SHA:0:7}"
 WORK=$(mktemp -d /tmp/mnemos-release.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
 
-curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$SHA" | tar -xz -C "$WORK" --strip-components=1
+# The API answers with a short-lived link to the tarball (works for a
+# private repository with the token; curl drops the header on the redirect).
+curl -fsSL "${AUTH[@]}" "$API/tarball/$SHA" | tar -xz -C "$WORK" --strip-components=1
 if [ ! -f "$WORK/deploy/lightsail/apply.sh" ]; then
   log "${SHA:0:7} has no deploy/lightsail/apply.sh; skipping"
   echo "$SHA" > "$FAILED"

@@ -51,7 +51,7 @@ O `.env` existe só no servidor (`/opt/mnemos/deploy/lightsail/.env`, modo 600).
 
 ## Deploy automático da `main`
 
-O servidor puxa: `autodeploy.sh` roda no cron a cada 3 minutos, consulta a API pública do GitHub e faz deploy do último commit da `main` quando **todos os workflows do GitHub Actions daquele commit terminaram sem falha**. Um commit que nenhum workflow cobre (caminhos que o CI ignora) entra depois de 10 minutos.
+O servidor puxa: `autodeploy.sh` roda no cron a cada 3 minutos, consulta a API do GitHub (repositório privado `bortolinipedro/mnemos`, com o token só de leitura em `/opt/mnemos/autodeploy.env`) e faz deploy do último commit da `main` quando **todos os workflows do GitHub Actions daquele commit terminaram sem falha**. Um commit que nenhum workflow cobre (caminhos que o CI ignora) entra depois de 10 minutos.
 
 Por que puxar e não empurrar: o SCP do projeto AWS bloqueia provedores OIDC no IAM, então o GitHub não teria como ganhar acesso à AWS para abrir o SSH só durante o deploy. Puxar não precisa de segredo nenhum (o repositório é público) e mantém o SSH fechado.
 
