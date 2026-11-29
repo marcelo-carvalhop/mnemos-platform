@@ -78,39 +78,6 @@ import { Credits, brl, type Product } from '../../core/credits';
       </section>
 
       <section class="block">
-        <h2>Quanto custa</h2>
-        <ul class="costs">
-          <li><span>Cada card que a IA escreve</span><b>1 crédito</b></li>
-          <li>
-            <span>Ler um PDF ou foto</span><b>+1 a cada {{ w.costs.pages_per_credit }} páginas</b>
-          </li>
-          <li><span>Cada pergunta no chat da IA</span><b>1 crédito</b></li>
-          <li><span>A conversa antes de gerar, sobre o PDF ou foto</span><b>grátis</b></li>
-          <li><span>Uma geração que falha</span><b>não cobra</b></li>
-        </ul>
-        <p class="note">Exemplo: 12 cards sobre um assunto usam 12 créditos.</p>
-      </section>
-
-      <section class="block">
-        <h2>Mais créditos</h2>
-        <p class="note">Créditos comprados não expiram e só são usados depois dos do plano.</p>
-        <div class="packs">
-          @for (pack of w.packs; track pack.product) {
-            <article class="pack">
-              <p class="credits">+{{ pack.credits }}</p>
-              <p class="price">{{ brl(pack.price_cents) }}</p>
-              <button type="button" [disabled]="busy() !== null" (click)="buy(pack.product)">
-                {{ busy() === pack.product ? 'Abrindo…' : 'Comprar' }}
-              </button>
-            </article>
-          }
-        </div>
-        <p class="note">
-          Pagamento {{ w.pix ? 'por Pix ou cartão' : 'no cartão' }}, na página segura do Asaas.
-        </p>
-      </section>
-
-      <section class="block">
         <h2>Seu plano</h2>
         <p class="note">
           <strong>{{ tierName() }}</strong>
@@ -132,10 +99,16 @@ import { Credits, brl, type Product } from '../../core/credits';
             }
           }
         </p>
+        @if (chosenOffer(); as plan) {
+          <p class="banner ok" role="status">
+            Falta só o pagamento do plano <strong>{{ plan.label }}</strong
+            >. Escolha cartão (renova todo mês) ou Pix (um mês).
+          </p>
+        }
         @if (offers().length) {
           <div class="plans">
             @for (plan of offers(); track plan.tier) {
-              <article class="plan">
+              <article class="plan" [class.chosen]="chosenOffer()?.tier === plan.tier">
                 <p class="plan-name">{{ plan.label }}</p>
                 <p class="price">{{ brl(plan.price_cents) }}<span class="per">/mês</span></p>
                 <ul>
@@ -167,6 +140,39 @@ import { Credits, brl, type Product } from '../../core/credits';
           </div>
           <p class="note">A assinatura renova sozinha todo mês. Cancele quando quiser.</p>
         }
+      </section>
+
+      <section class="block">
+        <h2>Quanto custa</h2>
+        <ul class="costs">
+          <li><span>Cada card que a IA escreve</span><b>1 crédito</b></li>
+          <li>
+            <span>Ler um PDF ou foto</span><b>+1 a cada {{ w.costs.pages_per_credit }} páginas</b>
+          </li>
+          <li><span>Cada pergunta no chat da IA</span><b>1 crédito</b></li>
+          <li><span>A conversa antes de gerar, sobre o PDF ou foto</span><b>grátis</b></li>
+          <li><span>Uma geração que falha</span><b>não cobra</b></li>
+        </ul>
+        <p class="note">Exemplo: 12 cards sobre um assunto usam 12 créditos.</p>
+      </section>
+
+      <section class="block">
+        <h2>Mais créditos</h2>
+        <p class="note">Créditos comprados não expiram e só são usados depois dos do plano.</p>
+        <div class="packs">
+          @for (pack of w.packs; track pack.product) {
+            <article class="pack">
+              <p class="credits">+{{ pack.credits }}</p>
+              <p class="price">{{ brl(pack.price_cents) }}</p>
+              <button type="button" [disabled]="busy() !== null" (click)="buy(pack.product)">
+                {{ busy() === pack.product ? 'Abrindo…' : 'Comprar' }}
+              </button>
+            </article>
+          }
+        </div>
+        <p class="note">
+          Pagamento {{ w.pix ? 'por Pix ou cartão' : 'no cartão' }}, na página segura do Asaas.
+        </p>
       </section>
 
       @if (problem(); as message) {
@@ -235,13 +241,21 @@ export class WalletPage implements OnDestroy {
     const tier = this.wallet()?.tier;
     return tier === 'ia' ? 'Com IA' : tier === 'essencial' ? 'Essencial' : 'Grátis';
   });
-  /** Só o que é um passo acima do plano de agora. */
+  /** Só o que é um passo acima do plano de agora; o escolhido na landing primeiro. */
   protected readonly offers = computed(() => {
     const w = this.wallet();
     if (!w) return [];
     const rank = { gratis: 0, essencial: 1, ia: 2 } as const;
-    return w.plans.filter((p) => rank[p.tier] > rank[w.tier]);
+    const up = w.plans.filter((p) => rank[p.tier] > rank[w.tier]);
+    const chosen = this.chosenTier;
+    return chosen
+      ? [...up.filter((p) => p.tier === chosen), ...up.filter((p) => p.tier !== chosen)]
+      : up;
   });
+  private readonly chosenTier = inject(ActivatedRoute).snapshot.queryParamMap.get('plano');
+  protected readonly chosenOffer = computed(
+    () => this.offers().find((p) => p.tier === this.chosenTier) ?? null,
+  );
 
   protected untilText(until: string | null): string {
     if (!until) return '';

@@ -75,6 +75,64 @@ export class Landing {
   /** Quem chega pelo convite cai direto em criar conta, com o ingresso do beta. */
   protected readonly ctaQuery = computed(() => (this.inviteOnly() ? { convite: 1 } : { criar: 1 }));
 
+  /**
+   * Os três planos. O botão leva o plano escolhido para o cadastro, e de lá
+   * direto para o pagamento dele: a escolha não se perde no caminho.
+   */
+  protected readonly tiers = [
+    {
+      id: 'gratis',
+      name: 'Grátis',
+      tagline: 'Para conhecer o Mnemos.',
+      price: 'R$ 0',
+      per: '',
+      note: 'Sem cartão, sem prazo.',
+      cta: 'Começar grátis',
+      query: { criar: 1 },
+      featured: false,
+      items: [
+        'Até 3 baralhos',
+        'Cards escritos por você',
+        'Revisão com cronograma no celular e no navegador',
+        'Terminal e-ink, se você tiver um',
+      ],
+    },
+    {
+      id: 'essencial',
+      name: 'Essencial',
+      tagline: 'Para estudar tudo o que você precisa.',
+      price: 'R$ 9,90',
+      per: '/mês',
+      note: 'Cartão ou Pix.',
+      cta: 'Assinar o Essencial',
+      query: { criar: 1, plano: 'essencial' },
+      featured: false,
+      items: [
+        'Tudo do Grátis',
+        'Baralhos sem limite',
+        '50 créditos de IA por mês',
+        'Cards gerados de assunto, texto, foto ou PDF',
+      ],
+    },
+    {
+      id: 'ia',
+      name: 'Com IA',
+      tagline: 'Para quem cria cards com IA toda semana.',
+      price: 'R$ 29,90',
+      per: '/mês',
+      note: 'Cartão ou Pix.',
+      cta: 'Assinar o Com IA',
+      query: { criar: 1, plano: 'ia' },
+      featured: true,
+      items: [
+        'Tudo do Essencial',
+        '500 créditos de IA por mês',
+        'Uma IA para tirar dúvidas enquanto você estuda',
+        'Geração que falha não gasta crédito',
+      ],
+    },
+  ];
+
   constructor() {
     this.session
       .options()

@@ -18,9 +18,9 @@
     </a>
     <div class="nav-links">
       <a href="#como-funciona">Como funciona</a>
+      <a href="#planos">Planos</a>
       <a href="#superficies">Aparelhos</a>
       <a href="#para-quem">Para quem</a>
-      <a href="#planos">Planos</a>
       <a href="#perguntas">Perguntas</a>
     </div>
     <div class="nav-actions">
@@ -233,6 +233,52 @@
         </div>
       </article>
     </div>
+  </section>
+
+  <!-- Planos -->
+  <section id="planos" class="wrap section-tight pricing">
+    <div class="pricing-head">
+      <p class="eyebrow accent">Planos</p>
+      <h2 class="title">Comece grátis.<br /><span class="quiet">Assine quando precisar.</span></h2>
+      <p class="muted pricing-lede">
+        Sem cartão para começar. Mude de plano ou cancele quando quiser.
+      </p>
+    </div>
+    <div class="tiers" role="list">
+      @for (tier of tiers; track tier.id) {
+        <article class="tier" role="listitem" [class.featured]="tier.featured">
+          @if (tier.featured) {
+            <span class="tier-badge">Recomendado</span>
+          }
+          <p class="tier-name" [class.ai-text]="tier.featured">{{ tier.name }}</p>
+          <p class="tier-for">{{ tier.tagline }}</p>
+          <p class="tier-price">
+            {{ tier.price }}
+            @if (tier.per) {
+              <span class="per">{{ tier.per }}</span>
+            }
+          </p>
+          <p class="tier-note">{{ tier.note }}</p>
+          <a
+            class="pill lg block"
+            [class.dark]="!tier.featured"
+            [class.ai-fill]="tier.featured"
+            routerLink="/entrar"
+            [queryParams]="tier.query"
+            >{{ tier.cta }}</a
+          >
+          <ul>
+            @for (item of tier.items; track item) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        </article>
+      }
+    </div>
+    <p class="plans-note muted">
+      Pague no cartão (renova todo mês) ou no Pix (um mês por vez). Precisa de mais IA? Pacotes de
+      créditos avulsos, que não expiram.
+    </p>
   </section>
 
   <!-- Métrica -->
@@ -503,57 +549,6 @@
         </div>
       </div>
     </div>
-  </section>
-
-  <!-- Planos -->
-  <section id="planos" class="wrap section-tight">
-    <p class="eyebrow accent">Planos</p>
-    <h2 class="title plans-title">
-      Comece grátis.<br /><span class="quiet">Assine quando precisar.</span>
-    </h2>
-    <div class="plans">
-      <article class="plan">
-        <p class="eyebrow">Grátis</p>
-        <p class="price">R$ 0</p>
-        <p class="muted">Para conhecer o Mnemos, sem cartão.</p>
-        <ul>
-          <li>Até 3 baralhos, escritos por você</li>
-          <li>Revisão com cronograma no celular e no navegador</li>
-          <li>Terminal e-ink, se você tiver um</li>
-          <li>Exportar e apagar seus dados, sempre</li>
-        </ul>
-      </article>
-      <article class="plan">
-        <p class="eyebrow">Essencial</p>
-        <p class="price">R$ 9,90<span class="per">/mês</span></p>
-        <p class="muted">Para estudar tudo o que você precisa.</p>
-        <ul>
-          <li>Tudo do Grátis</li>
-          <li>Baralhos sem limite</li>
-          <li>50 créditos de IA por mês</li>
-          <li>Cards gerados de assunto, texto, foto ou PDF</li>
-        </ul>
-      </article>
-      <article class="plan-ai">
-        <div class="plan ai">
-          <div class="plan-head">
-            <p class="eyebrow ai-text">Com IA</p>
-          </div>
-          <p class="price">R$ 29,90<span class="per">/mês</span></p>
-          <p class="muted">Para quem cria cards com IA toda semana.</p>
-          <ul>
-            <li>Tudo do Essencial</li>
-            <li>500 créditos de IA por mês</li>
-            <li>Uma IA para tirar dúvidas enquanto você estuda</li>
-            <li>Geração que falha não gasta crédito</li>
-          </ul>
-        </div>
-      </article>
-    </div>
-    <p class="plans-note muted">
-      Assine pelo app, no cartão ou no Pix. Precisa de mais IA? Pacotes de créditos avulsos, que não
-      expiram.
-    </p>
   </section>
 
   <!-- Perguntas -->

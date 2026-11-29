@@ -250,3 +250,7 @@ button.secondary {
 .plan .plan-actions {
   margin-top: 6px;
 }
+
+.plan.chosen {
+  border: 2px solid var(--mn-highlight);
+}

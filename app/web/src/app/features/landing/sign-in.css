@@ -355,3 +355,19 @@ small {
 .forgot:hover {
   text-decoration: underline;
 }
+
+.chosen {
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--mn-highlight-soft);
+  color: var(--mn-text);
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.chosen-next {
+  font-size: 13px;
+  color: var(--mn-text-muted);
+}

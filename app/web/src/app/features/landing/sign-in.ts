@@ -14,6 +14,11 @@ import { Sync } from '../../core/sync';
  * "entrar" e "criar conta" são a mesma intenção — usar o produto — e duas
  * páginas separadas obrigam a escolher antes de saber qual é o seu caso.
  */
+const CHOSEN: Record<string, { name: string; price: string }> = {
+  essencial: { name: 'Essencial', price: 'R$ 9,90/mês' },
+  ia: { name: 'Com IA', price: 'R$ 29,90/mês' },
+};
+
 @Component({
   selector: 'app-sign-in',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -118,6 +123,18 @@ import { Sync } from '../../core/sync';
         <form (submit)="submit($event)">
           <p class="kicker">{{ creating() ? 'Nova conta' : 'Sua conta' }}</p>
           <h1>{{ creating() ? 'Criar conta' : 'Entrar' }}</h1>
+          @if (chosen(); as plan) {
+            <p class="chosen">
+              <span
+                >Plano escolhido: <strong>{{ plan.name }}</strong> · {{ plan.price }}</span
+              >
+              <span class="chosen-next">{{
+                creating()
+                  ? 'Depois de criar a conta, é só pagar.'
+                  : 'Depois de entrar, é só pagar.'
+              }}</span>
+            </p>
+          }
           <p class="lede">
             {{
               creating()
@@ -251,6 +268,9 @@ export class SignIn {
   protected readonly inviteRequired = signal(true);
   /** Cadastro aberto: o convite é opcional, escondido atrás de um link. */
   protected readonly showInvite = signal(false);
+  /** O plano escolhido na landing: depois de entrar, a pessoa vai direto pagar. */
+  private readonly plan = this.route.snapshot.queryParamMap.get('plano');
+  protected readonly chosen = signal(CHOSEN[this.plan ?? ''] ?? null);
 
   protected readonly valid = computed(
     () =>
@@ -315,7 +335,9 @@ export class SignIn {
       // Puxar antes de mostrar Hoje: entrar e ver uma biblioteca vazia por dois
       // segundos parece perda de dados, ainda que nada tenha se perdido.
       await this.sync.syncNow();
-      await this.router.navigate(['/hoje']);
+      if (this.chosen())
+        await this.router.navigate(['/carteira'], { queryParams: { plano: this.plan } });
+      else await this.router.navigate(['/hoje']);
     } catch (e) {
       this.busy.set(false);
       this.unconfirmed.set(e instanceof ApiError && e.detail === 'email_not_verified');
