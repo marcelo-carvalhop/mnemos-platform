@@ -127,7 +127,8 @@ h2 {
   border: 1px solid var(--mn-line-strong);
   background: var(--mn-surface-raised);
   color: var(--mn-text-muted);
-  font: 500 13px inherit;
+  font-weight: 500;
+  font-size: 13px;
   font-family: inherit;
   cursor: pointer;
 }
@@ -156,7 +157,8 @@ h2 {
   border-radius: 999px;
   background: transparent;
   color: var(--mn-text-muted);
-  font: 600 13px inherit;
+  font-weight: 600;
+  font-size: 13px;
   font-family: inherit;
   cursor: pointer;
 }
@@ -268,7 +270,8 @@ tr.selected td {
   min-height: 44px;
   background: transparent;
   color: var(--mn-highlight);
-  font: 500 14px inherit;
+  font-weight: 500;
+  font-size: 14px;
   font-family: inherit;
   text-align: left;
   text-decoration: underline;
@@ -322,7 +325,8 @@ tr.selected td {
   border: 1px solid var(--mn-line-strong);
   background: var(--mn-surface-raised);
   color: var(--mn-text);
-  font: 500 14px inherit;
+  font-weight: 500;
+  font-size: 14px;
   font-family: inherit;
   text-decoration: none;
   cursor: pointer;
@@ -384,7 +388,8 @@ label.field input {
   border: 1px solid var(--mn-line-strong);
   border-radius: 10px;
   background: var(--mn-surface-raised);
-  font: 400 14px inherit;
+  font-weight: 400;
+  font-size: 14px;
   font-family: inherit;
   color: var(--mn-text);
 }
@@ -401,7 +406,8 @@ label.field input.code {
   border: 1px solid var(--mn-line-strong);
   border-radius: 12px;
   background: var(--mn-surface-raised);
-  font: 400 14px inherit;
+  font-weight: 400;
+  font-size: 14px;
   font-family: inherit;
   color: var(--mn-text);
 }

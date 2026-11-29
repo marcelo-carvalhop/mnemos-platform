@@ -122,7 +122,8 @@ h2 {
   border: 0;
   background: transparent;
   color: var(--mn-text-muted);
-  font: 500 14px inherit;
+  font-weight: 500;
+  font-size: 14px;
   font-family: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
