@@ -79,41 +79,14 @@
       </div>
 
       <div class="hero-shot">
-        <div class="shot">
-          <article class="study" aria-label="Exemplo de revisão" aria-live="polite">
-            <div class="study-head">
-              <span class="eyebrow">{{ card().deck }}</span>
-              <span class="mono faint">{{ position() }} / 3</span>
-            </div>
-            <p class="front">{{ card().front }}</p>
-            @if (!shown()) {
-              <div class="study-foot">
-                <button type="button" class="pill dark block" (click)="reveal()">
-                  Mostrar resposta
-                </button>
-                <p class="hint">
-                  Tente lembrar antes de virar: é esse esforço que faz a memória durar.
-                </p>
-              </div>
-            } @else {
-              <div class="study-foot">
-                <p class="back">{{ card().back }}</p>
-                <div class="grades">
-                  @for (g of grades; track g.label) {
-                    <button type="button" [class]="'grade ' + g.tone" (click)="grade()">
-                      <span>{{ g.label }}</span>
-                      <span class="mono">{{ g.interval }}</span>
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-          </article>
-          <div class="shot-foot mono">
-            <span>Experimente: vire e responda</span>
-            <span>próxima revisão calculada na hora</span>
-          </div>
-        </div>
+        <img
+          class="showcase"
+          src="/landing/hero-showcase.webp"
+          width="1400"
+          height="1155"
+          fetchpriority="high"
+          alt="O Mnemos no computador (criando cards com IA), no celular (revisando um card) e no terminal e-ink (a fila do dia)"
+        />
       </div>
     </div>
   </section>
@@ -397,69 +370,37 @@
           </p>
         </div>
 
-        <div class="stage-dark" aria-hidden="true">
+        <div class="stage-dark">
           @switch (surface()) {
             @case ('phone') {
-              <div class="phone">
-                <div class="phone-screen">
-                  <p class="mono tiny faint">SÁBADO, 21 DE NOVEMBRO</p>
-                  <p class="phone-title">Hoje</p>
-                  <div class="phone-hero">
-                    <p class="mono tiny">VENCENDO AGORA</p>
-                    <p class="phone-n">4 <span>cards em 2 baralhos</span></p>
-                  </div>
-                  <div class="phone-stats">
-                    <div>
-                      <p class="mono tiny faint">SEQUÊNCIA</p>
-                      <p>18</p>
-                    </div>
-                    <div>
-                      <p class="mono tiny faint">RETENÇÃO</p>
-                      <p class="good-text">87%</p>
-                    </div>
-                  </div>
-                  <div class="phone-row">
-                    <span>Geografia</span><span class="mono again-text">2</span>
-                  </div>
-                  <div class="phone-row">
-                    <span>Direito Constitucional</span><span class="mono again-text">2</span>
-                  </div>
-                </div>
-              </div>
+              <img
+                class="device phone-shot"
+                src="/landing/device-phone.webp"
+                width="560"
+                height="1091"
+                loading="lazy"
+                alt="Revisão no celular: a pergunta, a resposta e os botões Errei, Difícil, Bom e Fácil"
+              />
             }
             @case ('web') {
-              <div class="browser">
-                <div class="browser-bar"><i></i><i></i><i></i><b></b></div>
-                <div class="browser-body">
-                  <div class="browser-side">
-                    <strong>Mnemos</strong><span class="on">Hoje</span><span>Biblioteca</span
-                    ><span>Criar</span><span>Progresso</span>
-                  </div>
-                  <div class="browser-main">
-                    <div class="browser-card">
-                      <p class="mono tiny faint">GEOGRAFIA · 2 / 4</p>
-                      <p class="front-sm">Por que existem as estações do ano?</p>
-                    </div>
-                    <div class="mini-grades">
-                      <span class="again">Errei</span><span class="hard">Difícil</span
-                      ><span class="good">Bom</span><span class="easy">Fácil</span>
-                    </div>
-                    <p class="mono tiny faint">atalhos: 1 2 3 4 · espaço vira</p>
-                  </div>
-                </div>
-              </div>
+              <img
+                class="device web-shot"
+                src="/landing/device-web.webp"
+                width="1100"
+                height="774"
+                loading="lazy"
+                alt="O Mnemos no navegador, criando cards com IA a partir de um assunto"
+              />
             }
             @case ('ink') {
-              <div class="ink">
-                <div class="ink-screen">
-                  <p class="mono">BIOQUÍMICA · 3 DE 9</p>
-                  <p class="ink-front">Qual organela produz a maior parte do ATP da célula?</p>
-                  <div class="ink-grades">
-                    <span>Errei</span><span>Difícil</span><span class="on">Bom</span
-                    ><span>Fácil</span>
-                  </div>
-                </div>
-              </div>
+              <img
+                class="device ink-shot"
+                src="/landing/device-terminal.webp"
+                width="560"
+                height="923"
+                loading="lazy"
+                alt="O terminal e-ink do Mnemos mostrando a fila de hoje"
+              />
             }
           }
         </div>

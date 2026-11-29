@@ -1669,3 +1669,28 @@ details p {
   text-align: center;
   margin-top: 24px;
 }
+
+/* Topo: as telas reais (navegador, celular e terminal e-ink). */
+.hero-shot .showcase {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Aparelhos: a tela de verdade do aparelho escolhido. */
+.stage-dark {
+  justify-content: center;
+  padding: 28px;
+  box-sizing: border-box;
+}
+.stage-dark .device {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}
+.stage-dark .phone-shot,
+.stage-dark .ink-shot {
+  width: min(280px, 70%);
+}
+.stage-dark .web-shot {
+  width: 100%;
+}
