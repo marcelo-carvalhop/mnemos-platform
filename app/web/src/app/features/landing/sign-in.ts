@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError, Offline } from '../../core/api';
@@ -144,6 +153,11 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
                 : 'Continue de onde parou, em qualquer aparelho.'
             }}
           </p>
+
+          @if (googleClientId()) {
+            <div class="google-slot" #googleButton aria-label="Continuar com Google"></div>
+            <p class="or"><span>ou com e-mail</span></p>
+          }
 
           @if (creating() && inviteRequired()) {
             <label>
@@ -310,10 +324,64 @@ export class SignIn {
     if (params.has('criar')) this.creating.set(true);
     this.session
       .options()
-      .then((o) => this.inviteRequired.set(o.invite_required))
+      .then((o) => {
+        this.inviteRequired.set(o.invite_required);
+        this.googleClientId.set(o.google_client_id ?? null);
+      })
       .catch(() => {
         /* offline ou servidor antigo: continua pedindo o convite */
       });
+  }
+
+  /** "Continuar com Google": o botão é o do próprio Google (regra deles). */
+  protected readonly googleClientId = signal<string | null>(null);
+  private readonly googleButton = viewChild<ElementRef<HTMLElement>>('googleButton');
+  private readonly googleDrawn = effect(() => {
+    const id = this.googleClientId();
+    const slot = this.googleButton()?.nativeElement;
+    if (!id || !slot) return;
+    void loadGoogle().then((google) => {
+      if (!google) return;
+      google.accounts.id.initialize({
+        client_id: id,
+        callback: (r: { credential: string }) => void this.withGoogle(r.credential),
+        ux_mode: 'popup',
+        auto_select: false,
+        cancel_on_tap_outside: true,
+      });
+      slot.replaceChildren();
+      google.accounts.id.renderButton(slot, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'pill',
+        text: 'continue_with',
+        logo_alignment: 'center',
+        locale: 'pt-BR',
+        width: Math.min(400, Math.max(240, slot.clientWidth)),
+      });
+    });
+  });
+
+  private async withGoogle(credential: string): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.problem.set(null);
+    try {
+      await this.session.signInWithGoogle(credential, this.invite());
+      await this.sync.syncNow();
+      if (this.chosen())
+        await this.router.navigate(['/carteira'], { queryParams: { plano: this.plan } });
+      else await this.router.navigate(['/hoje']);
+    } catch (e) {
+      this.busy.set(false);
+      this.problem.set(
+        e instanceof ApiError && e.detail === 'invite_invalid'
+          ? 'Esse código de convite não confere.'
+          : e instanceof Offline
+            ? 'Sem conexão com o servidor. Tente de novo.'
+            : 'Não consegui entrar com o Google. Tente de novo.',
+      );
+    }
   }
 
   protected toggle(): void {
@@ -408,4 +476,31 @@ function explain(error: unknown, creating: boolean): string {
     if (error.isTransient) return 'O servidor tropeçou. Tente de novo em instantes.';
   }
   return creating ? 'Não consegui criar a conta agora.' : 'Não consegui entrar agora.';
+}
+
+/** O script do botão do Google, carregado só quando a tela de entrar abre. */
+interface GoogleIdentity {
+  accounts: {
+    id: {
+      initialize(options: Record<string, unknown>): void;
+      renderButton(parent: HTMLElement, options: Record<string, unknown>): void;
+    };
+  };
+}
+let googleScript: Promise<GoogleIdentity | null> | null = null;
+
+function loadGoogle(): Promise<GoogleIdentity | null> {
+  const ready = () => (window as unknown as { google?: GoogleIdentity }).google ?? null;
+  if (ready()) return Promise.resolve(ready());
+  return (googleScript ??= new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => resolve(ready());
+    script.onerror = () => {
+      googleScript = null;
+      resolve(null);
+    };
+    document.head.appendChild(script);
+  }));
 }

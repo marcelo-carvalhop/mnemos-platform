@@ -83,6 +83,9 @@ class User(Base):
     payments_sandbox: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # A conta Google ligada a esta (o "sub" do Google, que não muda nem se a
+    # pessoa trocar de e-mail lá). Nulo para quem só usa senha.
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     # Segredo do autenticador (TOTP) de quem é admin. Só a linha de comando do
     # servidor grava; sem ele, nem um e-mail de ADMIN_EMAILS entra no admin.
     admin_totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)

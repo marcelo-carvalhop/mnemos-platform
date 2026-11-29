@@ -75,6 +75,18 @@ class RefreshRequest(BaseModel):
 class AuthOptionsResponse(BaseModel):
     invite_required: bool
     email_verification_required: bool
+    google_client_id: str | None = None
+
+
+class GoogleSignInRequest(BaseModel):
+    credential: str = Field(min_length=20, max_length=4096)
+    device_id: str
+    invite_code: str | None = None
+
+
+class GoogleSignInResponse(BaseModel):
+    tokens: TokenResponse
+    created: bool
 
 
 class RegisterRequest(BaseModel):
@@ -150,9 +162,7 @@ def create_challenge(body: ChallengeRequest, session: DbSession) -> ChallengeRes
     """
     nonce = attestation.issue_challenge(session, body.device_id)
     session.commit()
-    return ChallengeResponse(
-        nonce=nonce, expires_in=int(attestation.CHALLENGE_TTL.total_seconds())
-    )
+    return ChallengeResponse(nonce=nonce, expires_in=int(attestation.CHALLENGE_TTL.total_seconds()))
 
 
 @router.post(
@@ -190,9 +200,7 @@ def register_device(body: DeviceRequest, session: DbSession) -> TokenResponse:
             # The challenge is spent either way — a failed attempt must not
             # leave a reusable nonce behind.
             session.commit()
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
-            ) from exc
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
     try:
         pair = service.register_device(
@@ -225,7 +233,34 @@ def options() -> AuthOptionsResponse:
     return AuthOptionsResponse(
         invite_required=settings.invite_required,
         email_verification_required=settings.require_email_verification,
+        google_client_id=settings.google_client_id or None,
     )
+
+
+@router.post(
+    "/google",
+    operation_id="googleSignIn",
+    response_model=GoogleSignInResponse,
+    summary="Sign in or create an account with Google",
+)
+def google_sign_in(body: GoogleSignInRequest, session: DbSession) -> GoogleSignInResponse:
+    """O botão "Continuar com Google" manda o ID token que o Google deu ao
+    navegador; o servidor confere a assinatura antes de confiar no e-mail."""
+    try:
+        result = service.google_sign_in(
+            session,
+            credential=body.credential,
+            device_id=body.device_id,
+            invite_code=body.invite_code,
+        )
+    except InviteInvalid as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=ErrorCode.INVITE_INVALID.value
+        ) from exc
+    except service.GoogleTokenInvalid as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_google_token") from exc
+    session.commit()
+    return GoogleSignInResponse(tokens=_as_response(result.pair), created=result.created)
 
 
 @router.post(
@@ -274,9 +309,7 @@ def register(
 )
 def verify_email(body: VerifyEmailRequest, session: DbSession) -> VerifyEmailResponse:
     try:
-        email, pair = service.verify_email(
-            session, token=body.token, device_id=body.device_id
-        )
+        email, pair = service.verify_email(session, token=body.token, device_id=body.device_id)
     except AuthError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     session.commit()
@@ -374,9 +407,7 @@ def login(body: LoginRequest, session: DbSession) -> TokenResponse:
             status_code=status.HTTP_403_FORBIDDEN, detail=ErrorCode.EMAIL_NOT_VERIFIED.value
         ) from exc
     except AuthError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
     session.commit()
     return _as_response(pair)
 

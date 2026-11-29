@@ -61,7 +61,7 @@ def login(address: str, password: str = "senha-forte-1"):
 
 def test_options_say_what_signing_up_needs(invite_only):
     body = client.get("/v1/auth/options").json()
-    assert body == {"invite_required": True, "email_verification_required": True}
+    assert body["invite_required"] is True and body["email_verification_required"] is True
 
 
 def test_a_wrong_invite_is_refused_before_anything_else(invite_only, outbox):

@@ -14,6 +14,8 @@ interface TokenPair {
 export interface AuthOptions {
   invite_required: boolean;
   email_verification_required: boolean;
+  /** O Client ID do "Continuar com Google"; null quando o servidor não tem. */
+  google_client_id?: string | null;
 }
 
 /** Criar conta termina de um destes dois jeitos. */
@@ -135,6 +137,20 @@ export class Session {
       device_id: this.deviceId,
     });
     this.store(pair);
+  }
+
+  /**
+   * "Continuar com Google": o servidor confere o token do Google e entra na
+   * conta com esse e-mail (ou cria uma). Devolve se a conta é nova.
+   */
+  async signInWithGoogle(credential: string, inviteCode = ''): Promise<boolean> {
+    const result = await this.post<{ tokens: TokenPair; created: boolean }>('/v1/auth/google', {
+      credential,
+      device_id: this.deviceId,
+      invite_code: inviteCode.trim() || null,
+    });
+    this.store(result.tokens);
+    return result.created;
   }
 
   async signIn(email: string, password: string): Promise<void> {

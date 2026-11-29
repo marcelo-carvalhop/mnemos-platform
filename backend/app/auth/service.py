@@ -215,9 +215,7 @@ def register_device(
                 )
                 session.flush()
         except IntegrityError:
-            winner = session.execute(
-                select(Device).where(Device.id == device_id)
-            ).scalar_one()
+            winner = session.execute(select(Device).where(Device.id == device_id)).scalar_one()
             return _issue_pair(session, winner.user_id, device_id, now)
         return _issue_pair(session, user.id, device_id, now)
 
@@ -298,6 +296,83 @@ def login(
         raise EmailNotVerified("email not confirmed")
 
     return _issue_pair(session, user.id, device_id, now)
+
+
+class GoogleTokenInvalid(AuthError):
+    """O token do Google não confere (assinatura, emissor, público, validade)
+    ou o e-mail dele não foi confirmado pelo Google."""
+
+
+def verify_google(credential: str) -> dict:
+    """Confere o ID token do botão do Google e devolve os dados dele."""
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token
+
+    client_id = get_settings().google_client_id
+    if not client_id:
+        raise GoogleTokenInvalid("google sign-in is not configured")
+    try:
+        info = id_token.verify_oauth2_token(credential, google_requests.Request(), client_id)
+    except ValueError as exc:
+        raise GoogleTokenInvalid(str(exc)) from exc
+    if not info.get("email") or not info.get("email_verified"):
+        raise GoogleTokenInvalid("google account without a verified email")
+    return info
+
+
+@dataclass(frozen=True)
+class GoogleSignIn:
+    pair: TokenPair
+    created: bool
+
+
+def google_sign_in(
+    session: Session,
+    *,
+    credential: str,
+    device_id: str,
+    invite_code: str | None,
+    now: datetime | None = None,
+) -> GoogleSignIn:
+    """Entrar ou criar conta com o Google.
+
+    O Google já confirmou o e-mail, então uma conta com o mesmo e-mail é a
+    mesma pessoa: ela é ligada a esta conta Google e entra. Sem conta, nasce
+    uma nova (plano grátis), com as mesmas regras de convite do cadastro.
+    """
+    now = now or datetime.now(UTC)
+    info = verify_google(credential)
+    sub = str(info["sub"])
+    email = str(info["email"]).strip().lower()
+
+    user = session.execute(select(User).where(User.google_sub == sub)).scalar_one_or_none()
+    if user is None:
+        user = session.execute(select(User).where(User.email == email)).scalar_one_or_none()
+        if user is not None and user.google_sub and user.google_sub != sub:
+            raise GoogleTokenInvalid("email already linked to another google account")
+    if user is not None:
+        user.google_sub = sub
+        if user.email_verified_at is None:
+            user.email_verified_at = now
+            user.email_verification_hash = None
+        session.flush()
+        return GoogleSignIn(pair=_issue_pair(session, user.id, device_id, now), created=False)
+
+    settings = get_settings()
+    invite = find_invite(session, invite_code, now=now)
+    if invite is None and (settings.invite_required or normalise_invite(invite_code or "")):
+        raise InviteInvalid("invalid invite code")
+    user = User(
+        id=secrets.token_hex(18),
+        email=email,
+        password_hash=None,
+        email_verified_at=now,
+        invite_id=invite.id if invite is not None else None,
+        google_sub=sub,
+    )
+    session.add(user)
+    session.flush()
+    return GoogleSignIn(pair=_issue_pair(session, user.id, device_id, now), created=True)
 
 
 @dataclass(frozen=True)
@@ -547,9 +622,7 @@ def reset_password(
     return _issue_pair(session, user.id, device_id, now)
 
 
-def resend_verification(
-    session: Session, *, email: str, now: datetime | None = None
-) -> str | None:
+def resend_verification(session: Session, *, email: str, now: datetime | None = None) -> str | None:
     """A fresh link for an unconfirmed address, or None. The caller answers
     the same either way, so this does not reveal who is registered."""
     now = now or datetime.now(UTC)
@@ -613,6 +686,4 @@ def refresh(
     record.used_at = now
     session.flush()
 
-    return _issue_pair(
-        session, record.user_id, record.device_id, now, family_id=record.family_id
-    )
+    return _issue_pair(session, record.user_id, record.device_id, now, family_id=record.family_id)
