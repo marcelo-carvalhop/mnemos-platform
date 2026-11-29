@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app import contract
 from app.account.router import router as account_router
+from app.admin.router import router as admin_router
 from app.auth.router import router as auth_router
 from app.chat.router import router as chat_router
 from app.config import get_settings
@@ -63,6 +64,7 @@ app.include_router(chat_router)
 app.include_router(waitlist_router)
 app.include_router(credits_router)
 app.include_router(payments_router)
+app.include_router(admin_router)
 
 
 class HealthResponse(BaseModel):

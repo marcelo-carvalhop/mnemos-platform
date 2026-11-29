@@ -1,0 +1,125 @@
+.frame {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  background: var(--mn-surface);
+}
+.side {
+  flex: 1 1 220px;
+  max-width: 260px;
+  box-sizing: border-box;
+  padding: 28px 18px;
+  background: var(--mn-accent);
+  color: #fafbfc;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  color: #fafbfc;
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: 600;
+}
+.badge {
+  font-family: var(--mn-font-mono, 'Geist Mono', monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  padding: 3px 7px;
+  border: 1px solid #4a5878;
+  border-radius: 6px;
+  color: #c9d3dd;
+  font-weight: 400;
+}
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.links a {
+  display: block;
+  padding: 11px 12px;
+  border-radius: 10px;
+  color: #c9d3dd;
+  text-decoration: none;
+  font-size: 14px;
+}
+.links a:hover {
+  color: #fafbfc;
+}
+.links a.on {
+  background: #26324f;
+  color: #fafbfc;
+  font-weight: 600;
+}
+.me {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px;
+  border: 1px solid #26324f;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #c9d3dd;
+}
+.eyebrow-dark {
+  font-family: var(--mn-font-mono, 'Geist Mono', monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9baec0;
+}
+.mail {
+  color: #fafbfc;
+  overflow-wrap: anywhere;
+}
+.me-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.me-actions a,
+.me-actions button {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fafbfc;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.content {
+  flex: 999 1 560px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 40px 48px 64px;
+}
+.door {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  background: var(--mn-surface);
+}
+.door form {
+  width: min(420px, 100%);
+}
+@media (max-width: 620px) {
+  .side {
+    max-width: none;
+  }
+  .content {
+    padding: 28px 16px 48px;
+  }
+}

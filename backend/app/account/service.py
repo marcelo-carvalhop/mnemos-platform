@@ -24,12 +24,15 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.orm import Session
 
 from app.models import (
+    AdminSession,
+    AiCreditEntry,
     Card,
     CardFlags,
     Deck,
     Device,
     GenerationJob,
     GoalHistory,
+    PaymentCheckout,
     PendingCard,
     ProgressReset,
     QuotaReservation,
@@ -59,6 +62,9 @@ _OWNED = (
     UserSetting,
     UserSyncState,
     RefreshToken,
+    AiCreditEntry,
+    PaymentCheckout,
+    AdminSession,
 )
 
 

@@ -7,9 +7,10 @@ from datetime import date, datetime
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.config import get_settings
 from app.credits import service
 from app.deps import CurrentUser, DbSession
+from app.models import User
+from app.payments import service as payments
 from app.payments.products import PRODUCTS
 
 router = APIRouter(prefix="/v1/credits", tags=["credits"])
@@ -75,7 +76,6 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
             )
         else:
             line.amount += entry.delta
-    from app.models import User
 
     user = session.get(User, user_id)
     return WalletResponse(
@@ -93,6 +93,6 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
             if p.credits
         ],
         plan_price_cents=PRODUCTS["plan"].price_cents,
-        pix=get_settings().asaas_pix,
+        pix=payments.pix_enabled(payments.environment_for(user)),
         history=list(grouped.values())[:40],
     )

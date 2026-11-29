@@ -56,7 +56,7 @@ def setup(monkeypatch):
     monkeypatch.setattr(settings, "asaas_api_key", "chave-de-teste")
     monkeypatch.setattr(settings, "asaas_webhook_token", TOKEN)
     fake = FakeClient()
-    monkeypatch.setattr(payments, "_client", lambda: fake)
+    monkeypatch.setattr(payments, "_client", lambda environment="production": fake)
     return fake
 
 

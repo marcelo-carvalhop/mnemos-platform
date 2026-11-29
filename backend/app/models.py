@@ -69,6 +69,15 @@ class User(Base):
     # Plano com IA pago: vale até esta data (cada pagamento da assinatura
     # empurra para frente). No beta toda conta com e-mail já tem o plano.
     ai_plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Conta de teste (marcada no admin): paga no sandbox do Asaas, e o que ela
+    # gasta ou compra fica fora da receita e dos números de uso.
+    payments_sandbox: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    # Segredo do autenticador (TOTP) de quem é admin. Só a linha de comando do
+    # servidor grava; sem ele, nem um e-mail de ADMIN_EMAILS entra no admin.
+    admin_totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    admin_totp_last: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -622,6 +631,15 @@ class PaymentCheckout(Base):
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # "production" ou "sandbox" (conta de teste). Fica gravado na compra: mudar
+    # a conta de ambiente depois não muda onde uma compra aberta termina.
+    environment: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="production", server_default="production"
+    )
+    provider_payment_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    billing_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    net_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (Index("ix_payment_checkouts_user", "user_id", "created_at"),)
 
@@ -635,3 +653,44 @@ class PaymentEvent(Base):
     id: Mapped[str] = mapped_column(String(120), primary_key=True)
     event: Mapped[str] = mapped_column(String(40), nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    environment: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="production", server_default="production"
+    )
+
+
+class AdminSession(Base):
+    """Uma entrada no admin, aberta com o código do autenticador. Só o hash
+    do token fica aqui. Vale até sair (ou 30 dias sem uso)."""
+
+    __tablename__ = "admin_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AdminEvent(Base):
+    """O registro de admin. Só se acrescenta: um gatilho no banco recusa
+    UPDATE e DELETE. Sem chave estrangeira de propósito — apagar uma conta
+    não pode apagar (nem alterar) o que um admin fez com ela."""
+
+    __tablename__ = "admin_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    action: Mapped[str] = mapped_column(String(24), nullable=False)
+    actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    actor_label: Mapped[str] = mapped_column(String(320), nullable=False)
+    target_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    target_label: Mapped[str] = mapped_column(String(320), nullable=False, default="")
+    detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    ip: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    user_agent: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+
+    __table_args__ = (
+        Index("ix_admin_events_at", "at"),
+        Index("ix_admin_events_target", "target_id", "at"),
+    )

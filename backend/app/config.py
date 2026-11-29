@@ -100,15 +100,29 @@ class Settings(BaseSettings):
     mail_from: str = ""
 
     # Pagamentos (Asaas). Sem chave, comprar responde 503 e nada é cobrado.
-    # ASAAS_BASE_URL aponta para o sandbox até a hora de cobrar de verdade.
-    # ASAAS_WEBHOOK_TOKEN é o que o Asaas manda em `asaas-access-token` nos
-    # avisos; sem ele, os avisos são recusados.
+    # Dois ambientes: produção (ASAAS_*) para todo mundo e sandbox
+    # (ASAAS_SANDBOX_*) para as contas marcadas como teste no admin.
+    # O *_WEBHOOK_TOKEN é o que o Asaas manda em `asaas-access-token` nos
+    # avisos; sem ele, os avisos daquele ambiente são recusados.
     asaas_api_key: str = ""
-    asaas_base_url: str = "https://api-sandbox.asaas.com/v3"
+    asaas_base_url: str = "https://api.asaas.com/v3"
     asaas_webhook_token: str = ""
     # Pix só funciona com uma chave Pix cadastrada na conta Asaas; sem ela o
     # checkout que oferece Pix é recusado. Desligado, tudo vai no cartão.
     asaas_pix: bool = True
+    asaas_sandbox_api_key: str = ""
+    asaas_sandbox_base_url: str = "https://api-sandbox.asaas.com/v3"
+    asaas_sandbox_webhook_token: str = ""
+    asaas_sandbox_pix: bool = False
+
+    # Admin (/admin): só estes e-mails, e só depois de cadastrar o autenticador
+    # pela linha de comando do servidor (`python -m app.admin autenticador`).
+    # Não existe tela nem API que torne alguém admin.
+    admin_emails: str = ""
+
+    @property
+    def admin_email_list(self) -> list[str]:
+        return [e.strip().lower() for e in self.admin_emails.split(",") if e.strip()]
 
     @property
     def invite_only(self) -> bool:

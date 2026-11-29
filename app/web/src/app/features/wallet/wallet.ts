@@ -255,6 +255,8 @@ export class WalletPage implements OnDestroy {
     if (kind === 'generation') return 'Cards gerados';
     if (kind === 'chat') return 'Pergunta à IA';
     if (kind === 'purchase') return 'Créditos comprados';
+    if (kind === 'refund') return 'Reembolso';
+    if (kind === 'adjustment') return 'Créditos devolvidos';
     return 'Ajuste';
   }
 

@@ -72,6 +72,20 @@ def get_checkout(
     )
 
 
+async def _receive(request: Request, session, token: str | None, environment: str):
+    if not service.token_valid(token, environment):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_webhook_token")
+    try:
+        payload = await request.json()
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_json") from exc
+    payload = payload if isinstance(payload, dict) else {}
+    outcome = service.handle_event(session, payload, environment=environment)
+    session.commit()
+    log.info("asaas %s webhook %s: %s", environment, payload.get("event"), outcome)
+    return WebhookResponse()
+
+
 @router.post(
     "/asaas/webhook",
     operation_id="asaasWebhook",
@@ -86,15 +100,20 @@ async def asaas_webhook(
     """Recusa avisos sem o token combinado. Responde 200 a tudo que entende
     (e ao que ignora): um erro faria o Asaas reenviar e, depois de várias
     falhas, pausar a fila de avisos."""
-    if not service.token_valid(asaas_access_token):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_webhook_token")
-    try:
-        payload = await request.json()
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_json") from exc
-    outcome = service.handle_event(session, payload if isinstance(payload, dict) else {})
-    session.commit()
-    log.info(
-        "asaas webhook %s: %s", payload.get("event") if isinstance(payload, dict) else "?", outcome
-    )
-    return WebhookResponse()
+    return await _receive(request, session, asaas_access_token, service.PRODUCTION)
+
+
+@router.post(
+    "/asaas/sandbox/webhook",
+    operation_id="asaasSandboxWebhook",
+    response_model=WebhookResponse,
+    summary="Payment notices from the Asaas sandbox (test accounts)",
+)
+async def asaas_sandbox_webhook(
+    request: Request,
+    session: DbSession,
+    asaas_access_token: str | None = Header(default=None),
+) -> WebhookResponse:
+    """O mesmo, para as contas de teste. Outra URL e outro token: um aviso do
+    sandbox nunca é lido como pagamento de verdade."""
+    return await _receive(request, session, asaas_access_token, service.SANDBOX)

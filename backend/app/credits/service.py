@@ -241,15 +241,17 @@ def grant_extra(
     ref: str,
     note: str,
     at: datetime | None = None,
+    kind: str = "purchase",
 ) -> bool:
-    """Créditos comprados. Idempotente pelo ``ref`` (o pagamento): um aviso
-    repetido do provedor não soma duas vezes. Devolve se creditou agora."""
+    """Créditos comprados (ou devolvidos por um admin, ``kind="adjustment"``).
+    Idempotente pelo ``ref``: um aviso repetido do provedor não soma duas
+    vezes. Devolve se creditou agora."""
     at = at or datetime.now(UTC)
     exists = session.execute(
         select(AiCreditEntry.id).where(
             AiCreditEntry.user_id == user_id,
             AiCreditEntry.ref == ref,
-            AiCreditEntry.kind == "purchase",
+            AiCreditEntry.kind == kind,
         )
     ).first()
     if exists:
@@ -261,7 +263,7 @@ def grant_extra(
             source=EXTRA,
             period_key="",
             delta=amount,
-            kind="purchase",
+            kind=kind,
             ref=ref,
             note=note[:160],
             state="final",
@@ -270,6 +272,49 @@ def grant_extra(
     )
     session.flush()
     return True
+
+
+def take_back(
+    session: Session,
+    user_id: str,
+    amount: int,
+    *,
+    ref: str,
+    note: str,
+    at: datetime | None = None,
+) -> int:
+    """Reembolso de um pacote: tira de volta os créditos daquela compra, até o
+    que ainda resta de comprados (o que já foi gasto não fica negativo).
+    Idempotente pelo ``ref``. Devolve quanto tirou agora."""
+    at = at or datetime.now(UTC)
+    exists = session.execute(
+        select(AiCreditEntry.id).where(
+            AiCreditEntry.user_id == user_id,
+            AiCreditEntry.ref == ref,
+            AiCreditEntry.kind == "refund",
+        )
+    ).first()
+    if exists:
+        return 0
+    _lock(session, user_id)
+    available = max(0, _sum(session, user_id, AiCreditEntry.source == EXTRA))
+    taken = min(max(0, amount), available)
+    session.add(
+        AiCreditEntry(
+            id=secrets.token_hex(18),
+            user_id=user_id,
+            source=EXTRA,
+            period_key="",
+            delta=-taken,
+            kind="refund",
+            ref=ref,
+            note=note[:160],
+            state="final",
+            created_at=at,
+        )
+    )
+    session.flush()
+    return taken
 
 
 def history(session: Session, user_id: str, limit: int = 40) -> list[AiCreditEntry]:

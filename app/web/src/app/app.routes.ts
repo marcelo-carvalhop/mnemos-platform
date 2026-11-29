@@ -32,6 +32,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/legal/legal').then((m) => m.Terms),
   },
   {
+    // Painel da equipe. Quem não é admin recebe 404 do servidor e volta para
+    // Hoje; quem não entrou cai no `**` lá embaixo, como qualquer URL estranha.
+    path: 'admin',
+    canMatch: [signedIn],
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+  },
+  {
     path: '',
     canMatch: [signedIn],
     loadComponent: () => import('./shell/shell').then((m) => m.Shell),

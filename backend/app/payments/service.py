@@ -45,14 +45,32 @@ class UnknownProduct(Exception):
     pass
 
 
-def _client() -> httpx.Client:
+PRODUCTION = "production"
+SANDBOX = "sandbox"
+
+
+def environment_for(user: User | None) -> str:
+    """Conta de teste paga no sandbox; todo o resto, em produção."""
+    return SANDBOX if user is not None and user.payments_sandbox else PRODUCTION
+
+
+def pix_enabled(environment: str) -> bool:
     settings = get_settings()
-    if not settings.asaas_api_key:
-        raise PaymentsUnavailable("ASAAS_API_KEY not set")
+    return settings.asaas_sandbox_pix if environment == SANDBOX else settings.asaas_pix
+
+
+def _client(environment: str = PRODUCTION) -> httpx.Client:
+    settings = get_settings()
+    if environment == SANDBOX:
+        key, base = settings.asaas_sandbox_api_key, settings.asaas_sandbox_base_url
+    else:
+        key, base = settings.asaas_api_key, settings.asaas_base_url
+    if not key:
+        raise PaymentsUnavailable(f"no Asaas key for {environment}")
     return httpx.Client(
-        base_url=settings.asaas_base_url.rstrip("/"),
+        base_url=base.rstrip("/"),
         headers={
-            "access_token": settings.asaas_api_key,
+            "access_token": key,
             "Content-Type": "application/json",
             "User-Agent": "Mnemos",
         },
@@ -72,6 +90,7 @@ def start_checkout(
     if user is None or not user.email:
         raise PaymentsUnavailable("account without email")
 
+    environment = environment_for(user)
     row = PaymentCheckout(
         id=secrets.token_hex(18),
         user_id=user_id,
@@ -80,10 +99,11 @@ def start_checkout(
         credits=product.credits,
         status="pending",
         created_at=now,
+        environment=environment,
     )
-    body = _checkout_body(product, row.id, user.email, now)
+    body = _checkout_body(product, row.id, user.email, now, environment)
     try:
-        with _client() as client:
+        with _client(environment) as client:
             response = client.post("/checkouts", json=body)
     except httpx.HTTPError as exc:
         raise PaymentsUnavailable(f"asaas unreachable: {exc}") from exc
@@ -98,14 +118,16 @@ def start_checkout(
     return row
 
 
-def _checkout_body(product: Product, checkout_id: str, email: str, now: datetime) -> dict:
+def _checkout_body(
+    product: Product, checkout_id: str, email: str, now: datetime, environment: str = PRODUCTION
+) -> dict:
     base = get_settings().public_web_url.rstrip("/")
     back = f"{base}/carteira?pagamento={checkout_id}"
     body: dict = {
         # Recorrente só no cartão (regra do Asaas); avulso aceita Pix.
         "billingTypes": (
             ["PIX", "CREDIT_CARD"]
-            if get_settings().asaas_pix and not product.recurring
+            if pix_enabled(environment) and not product.recurring
             else ["CREDIT_CARD"]
         ),
         "chargeTypes": ["RECURRENT" if product.recurring else "DETACHED"],
@@ -144,33 +166,51 @@ def _description(product: Product) -> str:
     return f"{product.credits} créditos de IA no Mnemos, sem validade"
 
 
-def token_valid(received: str | None) -> bool:
-    expected = get_settings().asaas_webhook_token
+def token_valid(received: str | None, environment: str = PRODUCTION) -> bool:
+    settings = get_settings()
+    expected = (
+        settings.asaas_sandbox_webhook_token
+        if environment == SANDBOX
+        else settings.asaas_webhook_token
+    )
     if not expected or not received:
         return False
     return hmac.compare_digest(received.encode(), expected.encode())
 
 
-def handle_event(session: Session, payload: dict, *, now: datetime | None = None) -> str:
+def handle_event(
+    session: Session,
+    payload: dict,
+    *,
+    environment: str = PRODUCTION,
+    now: datetime | None = None,
+) -> str:
     """Processa um aviso do Asaas. Devolve o que fez (para o log)."""
     now = now or datetime.now(UTC)
     event_id = str(payload.get("id") or "")
     event = str(payload.get("event") or "")
     if not event_id:
         return "ignored: no id"
+    key = event_id if environment == PRODUCTION else f"{SANDBOX}:{event_id}"
     try:
         with session.begin_nested():
-            session.add(PaymentEvent(id=event_id[:120], event=event[:40], received_at=now))
+            session.add(
+                PaymentEvent(
+                    id=key[:120], event=event[:40], received_at=now, environment=environment
+                )
+            )
             session.flush()
     except IntegrityError:
         return "duplicate"
 
     if event == "CHECKOUT_PAID":
-        return _checkout_paid(session, payload.get("checkout") or {}, now)
+        return _checkout_paid(session, payload.get("checkout") or {}, environment, now)
     if event in ("PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"):
-        return _payment_received(session, payload.get("payment") or {}, now)
+        return _payment_received(session, payload.get("payment") or {}, environment, now)
+    if event == "PAYMENT_REFUNDED":
+        return _payment_refunded(session, payload.get("payment") or {}, environment, now)
     if event in ("CHECKOUT_CANCELED", "CHECKOUT_EXPIRED"):
-        row = _by_checkout(session, (payload.get("checkout") or {}).get("id"))
+        row = _by_checkout(session, (payload.get("checkout") or {}).get("id"), environment)
         if row is not None and row.status == "pending":
             row.status = "canceled" if event == "CHECKOUT_CANCELED" else "expired"
             session.flush()
@@ -178,26 +218,54 @@ def handle_event(session: Session, payload: dict, *, now: datetime | None = None
     return f"ignored: {event}"
 
 
-def _by_checkout(session: Session, provider_id: str | None) -> PaymentCheckout | None:
+def _by_checkout(
+    session: Session, provider_id: str | None, environment: str
+) -> PaymentCheckout | None:
     if not provider_id:
         return None
     return session.execute(
-        select(PaymentCheckout).where(PaymentCheckout.provider_checkout_id == provider_id)
+        select(PaymentCheckout).where(
+            PaymentCheckout.provider_checkout_id == str(provider_id),
+            PaymentCheckout.environment == environment,
+        )
     ).scalar_one_or_none()
 
 
-def _checkout_paid(session: Session, checkout: dict, now: datetime) -> str:
-    row = _by_checkout(session, checkout.get("id"))
-    if row is None:
-        return "unknown checkout"
-    customer = checkout.get("customer")
-    if isinstance(customer, dict):
-        customer = customer.get("id")
-    if customer and not row.provider_customer_id:
-        row.provider_customer_id = str(customer)
+def _by_payment(session: Session, payment: dict, environment: str) -> PaymentCheckout | None:
+    """A compra de um pagamento: pelo checkout de onde ele saiu, ou pelo id
+    do pagamento já ligado antes."""
+    row = _by_checkout(session, payment.get("checkoutSession"), environment)
+    if row is None and payment.get("id"):
+        row = session.execute(
+            select(PaymentCheckout).where(
+                PaymentCheckout.provider_payment_id == str(payment["id"]),
+                PaymentCheckout.environment == environment,
+            )
+        ).scalar_one_or_none()
+    return row
+
+
+def _cents(value) -> int | None:
+    try:
+        return round(float(value) * 100)
+    except (TypeError, ValueError):
+        return None
+
+
+def _link_payment(row: PaymentCheckout, payment: dict) -> None:
+    if payment.get("id") and not row.provider_payment_id:
+        row.provider_payment_id = str(payment["id"])[:80]
+    if payment.get("billingType"):
+        row.billing_type = str(payment["billingType"])[:20]
+    net = _cents(payment.get("netValue"))
+    if net is not None:
+        row.net_cents = net
+
+
+def _mark_paid(session: Session, row: PaymentCheckout, now: datetime) -> None:
     if row.status != "paid":
         row.status = "paid"
-        row.paid_at = now
+        row.paid_at = row.paid_at or now
     product = PRODUCTS.get(row.product)
     if product and product.credits:
         credits.grant_extra(
@@ -205,30 +273,115 @@ def _checkout_paid(session: Session, checkout: dict, now: datetime) -> str:
         )
     elif product and product.grants_plan:
         _extend_plan(session, row.user_id, now)
+
+
+def _checkout_paid(session: Session, checkout: dict, environment: str, now: datetime) -> str:
+    row = _by_checkout(session, checkout.get("id"), environment)
+    if row is None:
+        return "unknown checkout"
+    if row.status == "refunded":
+        return "already refunded"
+    customer = checkout.get("customer")
+    if isinstance(customer, dict):
+        customer = customer.get("id")
+    if customer and not row.provider_customer_id:
+        row.provider_customer_id = str(customer)
+    _mark_paid(session, row, now)
     session.flush()
     return f"paid {row.product}"
 
 
-def _payment_received(session: Session, payment: dict, now: datetime) -> str:
-    """Cobranças da assinatura nos meses seguintes renovam o plano."""
-    if not payment.get("subscription"):
-        return "ignored: not a subscription payment"
+def _payment_received(session: Session, payment: dict, environment: str, now: datetime) -> str:
+    """Liga o pagamento à compra (forma, líquido) e renova a assinatura.
+
+    As cobranças dos meses seguintes da assinatura não têm checkout: cada uma
+    vira uma linha própria, para a receita contar todos os meses.
+    """
+    row = _by_payment(session, payment, environment)
     customer = payment.get("customer")
-    row = None
-    if customer:
-        row = session.execute(
+    if row is None and payment.get("subscription") and customer:
+        # A primeira cobrança da assinatura é a do próprio checkout.
+        first = session.execute(
             select(PaymentCheckout)
             .where(
                 PaymentCheckout.provider_customer_id == str(customer),
-                PaymentCheckout.product == "plan",  # só a assinatura renova
+                PaymentCheckout.product == "plan",
+                PaymentCheckout.environment == environment,
+                PaymentCheckout.provider_payment_id.is_(None),
+                PaymentCheckout.provider_checkout_id.is_not(None),
             )
             .order_by(PaymentCheckout.created_at.desc())
             .limit(1)
         ).scalar_one_or_none()
-    if row is None:
+        if first is not None and first.created_at > now - timedelta(days=3):
+            row = first
+    if row is not None:
+        _link_payment(row, payment)
+        if row.status == "pending":
+            _mark_paid(session, row, now)
+        elif row.product == "plan" and row.status == "paid":
+            _extend_plan(session, row.user_id, now)
+        session.flush()
+        return f"payment linked to {row.product}"
+
+    if not payment.get("subscription") or not customer:
+        return "ignored: payment without a known purchase"
+    plan = session.execute(
+        select(PaymentCheckout)
+        .where(
+            PaymentCheckout.provider_customer_id == str(customer),
+            PaymentCheckout.product == "plan",
+            PaymentCheckout.environment == environment,
+        )
+        .order_by(PaymentCheckout.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if plan is None:
         return "subscription payment for unknown customer"
-    _extend_plan(session, row.user_id, now)
+    renewal = PaymentCheckout(
+        id=secrets.token_hex(18),
+        user_id=plan.user_id,
+        product="plan",
+        value_cents=_cents(payment.get("value")) or plan.value_cents,
+        credits=0,
+        provider_customer_id=plan.provider_customer_id,
+        status="paid",
+        created_at=now,
+        paid_at=now,
+        environment=environment,
+    )
+    _link_payment(renewal, payment)
+    session.add(renewal)
+    _extend_plan(session, plan.user_id, now)
+    session.flush()
     return "plan renewed"
+
+
+def _payment_refunded(session: Session, payment: dict, environment: str, now: datetime) -> str:
+    """Reembolso feito no painel do Asaas: tira o que a compra deu."""
+    row = _by_payment(session, payment, environment)
+    if row is None:
+        return "refund for unknown purchase"
+    if row.status == "refunded":
+        return "already refunded"
+    row.status = "refunded"
+    row.refunded_at = now
+    product = PRODUCTS.get(row.product)
+    if product and product.credits:
+        credits.take_back(
+            session,
+            row.user_id,
+            product.credits,
+            ref=row.id,
+            note=f"Reembolso: {product.label}",
+            at=now,
+        )
+    elif product and product.grants_plan:
+        user = session.get(User, row.user_id)
+        if user is not None and user.ai_plan_until and user.ai_plan_until > now:
+            user.ai_plan_until = now
+    session.flush()
+    return f"refunded {row.product}"
 
 
 def _extend_plan(session: Session, user_id: str, paid_at: datetime) -> None:
@@ -248,3 +401,20 @@ def checkout_status(session: Session, user_id: str, checkout_id: str) -> Payment
     if row is None or row.user_id != user_id:
         return None
     return row
+
+
+def webhook_queue(environment: str) -> str:
+    """Se a fila de avisos do Asaas está ativa ("active"), parada
+    ("interrupted") ou não deu para saber ("unknown")."""
+    try:
+        with _client(environment) as client:
+            response = client.get("/webhooks", timeout=5)
+        data = response.json().get("data", []) if response.status_code == 200 else None
+    except (httpx.HTTPError, PaymentsUnavailable, ValueError):
+        return "unknown"
+    if not data:
+        return "unknown"
+    mine = [w for w in data if "/v1/payments/asaas/" in str(w.get("url", ""))] or data
+    if any(w.get("interrupted") or not w.get("enabled", True) for w in mine):
+        return "interrupted"
+    return "active"
