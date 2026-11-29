@@ -149,14 +149,18 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
               creating()
                 ? inviteRequired()
                   ? 'Use o código de convite que você recebeu.'
-                  : 'Estude no navegador com o mesmo histórico do celular e do terminal.'
+                  : googleOnly()
+                    ? 'Crie sua conta com o Google. É um clique, sem senha nova.'
+                    : 'Estude no navegador com o mesmo histórico do celular e do terminal.'
                 : 'Continue de onde parou, em qualquer aparelho.'
             }}
           </p>
 
           @if (googleClientId()) {
             <div class="google-slot" #googleButton aria-label="Continuar com Google"></div>
-            <p class="or"><span>ou com e-mail</span></p>
+            @if (!googleOnly()) {
+              <p class="or"><span>ou com e-mail</span></p>
+            }
           }
 
           @if (creating() && inviteRequired()) {
@@ -177,40 +181,42 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
             </label>
           }
 
-          <label>
-            <span>E-mail</span>
-            <input
-              type="email"
-              name="email"
-              autocomplete="email"
-              required
-              [(ngModel)]="email"
-              [disabled]="busy()"
-            />
-          </label>
+          @if (!googleOnly()) {
+            <label>
+              <span>E-mail</span>
+              <input
+                type="email"
+                name="email"
+                autocomplete="email"
+                required
+                [(ngModel)]="email"
+                [disabled]="busy()"
+              />
+            </label>
 
-          <label>
-            <span>Senha</span>
-            <input
-              type="password"
-              name="password"
-              [attr.autocomplete]="creating() ? 'new-password' : 'current-password'"
-              required
-              minlength="8"
-              [(ngModel)]="password"
-              [disabled]="busy()"
-            />
-            @if (creating()) {
-              <small>Ao menos 8 caracteres.</small>
-            } @else {
-              <a
-                class="forgot"
-                routerLink="/esqueci-senha"
-                [queryParams]="email().includes('@') ? { email: email().trim() } : {}"
-                >Esqueci minha senha</a
-              >
-            }
-          </label>
+            <label>
+              <span>Senha</span>
+              <input
+                type="password"
+                name="password"
+                [attr.autocomplete]="creating() ? 'new-password' : 'current-password'"
+                required
+                minlength="8"
+                [(ngModel)]="password"
+                [disabled]="busy()"
+              />
+              @if (creating()) {
+                <small>Ao menos 8 caracteres.</small>
+              } @else {
+                <a
+                  class="forgot"
+                  routerLink="/esqueci-senha"
+                  [queryParams]="email().includes('@') ? { email: email().trim() } : {}"
+                  >Esqueci minha senha</a
+                >
+              }
+            </label>
+          }
 
           <!-- Convite opcional (cadastro aberto): um link discreto, que vira campo. -->
           @if (creating() && !inviteRequired()) {
@@ -251,9 +257,11 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
             <p class="notice" role="status">{{ message }}</p>
           }
 
-          <button class="primary" type="submit" [disabled]="!valid() || busy()">
-            {{ busy() ? 'Um momento…' : creating() ? 'Criar conta' : 'Entrar' }}
-          </button>
+          @if (!googleOnly()) {
+            <button class="primary" type="submit" [disabled]="!valid() || busy()">
+              {{ busy() ? 'Um momento…' : creating() ? 'Criar conta' : 'Entrar' }}
+            </button>
+          }
 
           @if (creating()) {
             <p class="consent">
@@ -301,6 +309,11 @@ export class SignIn {
    * que um cadastro recusado sem explicação num fechado.
    */
   protected readonly inviteRequired = signal(true);
+  /** O servidor só cria conta nova pelo Google (entrar com senha continua). */
+  protected readonly emailSignup = signal(true);
+  protected readonly googleOnly = computed(
+    () => this.creating() && !this.emailSignup() && !!this.googleClientId(),
+  );
   /** Cadastro aberto: o convite é opcional, escondido atrás de um link. */
   protected readonly showInvite = signal(false);
   /** O plano escolhido na landing: depois de entrar, a pessoa vai direto pagar. */
@@ -327,6 +340,7 @@ export class SignIn {
       .then((o) => {
         this.inviteRequired.set(o.invite_required);
         this.googleClientId.set(o.google_client_id ?? null);
+        this.emailSignup.set(o.email_signup ?? true);
       })
       .catch(() => {
         /* offline ou servidor antigo: continua pedindo o convite */
@@ -468,6 +482,7 @@ function explain(error: unknown, creating: boolean): string {
   if (error instanceof Offline) return 'Sem conexão com o servidor. Tente de novo.';
   if (error instanceof ApiError) {
     if (error.detail === 'invite_invalid') return 'Esse código de convite não confere.';
+    if (error.detail === 'email_signup_closed') return 'Crie a conta com o Google.';
     if (error.detail === 'email_not_verified')
       return 'Falta confirmar o e-mail. Abra o link que mandamos quando você criou a conta.';
     if (error.status === 409) return 'Já existe uma conta com este e-mail.';

@@ -16,6 +16,8 @@ export interface AuthOptions {
   email_verification_required: boolean;
   /** O Client ID do "Continuar com Google"; null quando o servidor não tem. */
   google_client_id?: string | null;
+  /** false: conta nova só pelo Google; quem já tem senha continua entrando. */
+  email_signup?: boolean;
 }
 
 /** Criar conta termina de um destes dois jeitos. */

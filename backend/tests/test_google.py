@@ -82,3 +82,19 @@ def test_a_forged_token_is_refused():
 def test_a_wrong_invite_code_is_still_refused():
     r = sign_in(token_for(f"g-{uuid.uuid4().hex[:8]}@gmail.com"), invite_code="ERRADO")
     assert r.status_code == 403
+
+
+def test_with_email_signup_off_only_google_creates_accounts(monkeypatch):
+    """Sem confirmação de e-mail, conta nova só pelo Google; quem já tem senha
+    continua entrando com ela."""
+    settings = get_settings()
+    email = f"s-{uuid.uuid4().hex[:8]}@example.com"
+    body = {"email": email, "password": "senha-longa-1", "device_id": str(uuid.uuid4())}
+    assert client.post("/v1/auth/register", json=body).status_code == 200
+    monkeypatch.setattr(settings, "email_signup", False)
+    assert client.get("/v1/auth/options").json()["email_signup"] is False
+    other = {**body, "email": f"n-{uuid.uuid4().hex[:8]}@example.com"}
+    r = client.post("/v1/auth/register", json=other)
+    assert r.status_code == 403 and r.json()["detail"] == "email_signup_closed"
+    assert client.post("/v1/auth/login", json=body).status_code == 200
+    assert sign_in(token_for(f"g-{uuid.uuid4().hex[:8]}@gmail.com")).json()["created"] is True

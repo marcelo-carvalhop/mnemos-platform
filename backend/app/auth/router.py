@@ -76,6 +76,7 @@ class AuthOptionsResponse(BaseModel):
     invite_required: bool
     email_verification_required: bool
     google_client_id: str | None = None
+    email_signup: bool = True
 
 
 class GoogleSignInRequest(BaseModel):
@@ -234,7 +235,13 @@ def options() -> AuthOptionsResponse:
         invite_required=settings.invite_required,
         email_verification_required=settings.require_email_verification,
         google_client_id=settings.google_client_id or None,
+        email_signup=settings.email_signup,
     )
+
+
+def _email_signup_open() -> None:
+    if not get_settings().email_signup:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "email_signup_closed")
 
 
 @router.post(
@@ -274,6 +281,7 @@ def register(
 ) -> RegisterResponse:
     """The invite-only way in. With confirmation on, nothing is signed in
     until the emailed link is opened; the response says so."""
+    _email_signup_open()
     try:
         result = service.register(
             session,
@@ -377,6 +385,7 @@ def resend_verification(
 )
 def signup(body: SignupRequest, user_id: CurrentUser, session: DbSession) -> TokenResponse:
     """Nothing moves: the rows already belong to this user (§8.1)."""
+    _email_signup_open()
     try:
         pair = service.attach_credentials(
             session,

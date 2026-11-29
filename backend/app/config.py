@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     # "Continuar com Google": o Client ID (público) do cliente OAuth do tipo
     # Aplicativo da Web. Vazio, o botão não aparece.
     google_client_id: str = ""
+    # Criar conta com e-mail e senha. Desligado, conta nova só pelo Google
+    # (que já confirma o e-mail); quem já tem senha continua entrando com ela.
+    email_signup: bool = True
     # Beta: accounts with an email generate without a quota (plan "beta").
     # Spend is capped outside the app, in the Anthropic console; a monthly
     # ceiling per account still stops a runaway client.
