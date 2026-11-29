@@ -7,9 +7,10 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.deps import CurrentUser, DbSession
+from app.models import User
 from app.payments import service
 
 router = APIRouter(prefix="/v1/payments", tags=["payments"])
@@ -18,6 +19,29 @@ log = logging.getLogger("app.payments")
 
 class CheckoutRequest(BaseModel):
     product: Literal["plan", "plan_month", "essential", "essential_month", "pack_200", "pack_500"]
+
+
+class ProfileBody(BaseModel):
+    name: str = Field(min_length=3, max_length=160)
+    cpf: str = Field(min_length=11, max_length=14)
+
+
+class ProfileResponse(BaseModel):
+    ready: bool
+    name: str | None = None
+    cpf: str | None = None  # mascarado
+
+
+class PixRequest(BaseModel):
+    product: Literal["plan_month", "essential_month", "pack_200", "pack_500"]
+
+
+class PixResponse(BaseModel):
+    id: str
+    qr_png: str
+    payload: str
+    expires_at: str | None = None
+    value_cents: int
 
 
 class CheckoutResponse(BaseModel):
@@ -55,6 +79,63 @@ def start_checkout(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payments_unavailable") from exc
     session.commit()
     return CheckoutResponse(id=row.id, link=row.link or "")
+
+
+@router.get(
+    "/profile",
+    operation_id="getPaymentProfile",
+    response_model=ProfileResponse,
+    summary="Name and CPF of who pays (asked once)",
+)
+def get_profile(user_id: CurrentUser, session: DbSession) -> ProfileResponse:
+    user = session.get(User, user_id)
+    ready = bool(user and user.billing_name and user.billing_cpf)
+    return ProfileResponse(
+        ready=ready,
+        name=user.billing_name if user else None,
+        cpf=service.masked_cpf(user.billing_cpf) if user else None,
+    )
+
+
+@router.put(
+    "/profile",
+    operation_id="savePaymentProfile",
+    response_model=ProfileResponse,
+    summary="Save name and CPF for this and the next purchases",
+)
+def save_profile(body: ProfileBody, user_id: CurrentUser, session: DbSession) -> ProfileResponse:
+    try:
+        service.save_profile(session, user_id, body.name, body.cpf)
+    except service.InvalidProfile as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_profile") from exc
+    session.commit()
+    return get_profile(user_id, session)
+
+
+@router.post(
+    "/pix",
+    operation_id="startPix",
+    response_model=PixResponse,
+    summary="A Pix charge shown inside Mnemos (QR and copy-and-paste code)",
+)
+def start_pix(body: PixRequest, user_id: CurrentUser, session: DbSession) -> PixResponse:
+    try:
+        charge = service.start_pix(session, user_id, body.product)
+    except service.ProfileRequired as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, "profile_required") from exc
+    except service.PlanRequiredForPacks as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "plan_required_for_packs") from exc
+    except (service.PaymentsUnavailable, service.UnknownProduct) as exc:
+        session.rollback()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payments_unavailable") from exc
+    session.commit()
+    return PixResponse(
+        id=charge.row.id,
+        qr_png=charge.qr_png,
+        payload=charge.payload,
+        expires_at=charge.expires_at,
+        value_cents=charge.row.value_cents,
+    )
 
 
 @router.get(

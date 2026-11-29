@@ -50,7 +50,11 @@ export type PaywallReason = 'ai' | 'credits' | 'decks';
 
       <h2 id="paywall-title" class="sr">{{ title() }}</h2>
 
-      <app-plan-picker [reason]="reason()" [mode]="reason() === 'credits' ? 'packs' : 'plans'" />
+      <app-plan-picker
+        [reason]="reason()"
+        [mode]="reason() === 'credits' ? 'packs' : 'plans'"
+        (paid)="close()"
+      />
     </section>
   `,
 })

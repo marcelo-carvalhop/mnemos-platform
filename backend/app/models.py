@@ -73,6 +73,13 @@ class User(Base):
     essential_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Quem paga: nome e CPF, pedidos na primeira compra e guardados para as
+    # próximas (o Asaas exige os dois para cobrar). E o cliente correspondente
+    # no Asaas, um por ambiente, criado uma vez.
+    billing_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    billing_cpf: Mapped[str | None] = mapped_column(String(11), nullable=True)
+    asaas_customer_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    asaas_sandbox_customer_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
     # A pessoa cancelou a renovação da assinatura (no Asaas): o plano vale até
     # o fim do período pago e não cobra de novo. Assinar de novo limpa.
     renewal_canceled_at: Mapped[datetime | None] = mapped_column(

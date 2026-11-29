@@ -16,6 +16,7 @@ import base64
 import hmac
 import logging
 import secrets
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -43,6 +44,73 @@ class PaymentsUnavailable(Exception):
 
 class UnknownProduct(Exception):
     pass
+
+
+class ProfileRequired(Exception):
+    """Falta nome e CPF de quem paga (pedidos uma vez, na primeira compra)."""
+
+
+class InvalidProfile(Exception):
+    """Nome vazio ou CPF inválido."""
+
+
+def valid_cpf(cpf: str) -> bool:
+    digits = [int(c) for c in cpf if c.isdigit()]
+    if len(digits) != 11 or len(set(digits)) == 1:
+        return False
+    for size in (9, 10):
+        total = sum(d * w for d, w in zip(digits[:size], range(size + 1, 1, -1), strict=True))
+        check = (total * 10) % 11 % 10
+        if check != digits[size]:
+            return False
+    return True
+
+
+def save_profile(session: Session, user_id: str, name: str, cpf: str) -> None:
+    name = " ".join(name.split())
+    digits = "".join(c for c in cpf if c.isdigit())
+    if len(name) < 3 or " " not in name or not valid_cpf(digits):
+        raise InvalidProfile(user_id)
+    user = session.get(User, user_id)
+    if user is None:
+        raise InvalidProfile(user_id)
+    if user.billing_cpf != digits or user.billing_name != name:
+        # Outros dados: o cliente no Asaas é refeito na próxima compra.
+        user.asaas_customer_id = None
+        user.asaas_sandbox_customer_id = None
+    user.billing_name, user.billing_cpf = name, digits
+    session.flush()
+
+
+def masked_cpf(cpf: str | None) -> str | None:
+    return f"***.{cpf[3:6]}.{cpf[6:9]}-**" if cpf and len(cpf) == 11 else None
+
+
+def _customer(session: Session, user: User, environment: str, client: httpx.Client) -> str:
+    """O cliente no Asaas desta conta, criado uma vez por ambiente."""
+    field = "asaas_sandbox_customer_id" if environment == SANDBOX else "asaas_customer_id"
+    existing = getattr(user, field)
+    if existing:
+        return existing
+    if not user.billing_name or not user.billing_cpf:
+        raise ProfileRequired(user.id)
+    response = client.post(
+        "/customers",
+        json={
+            "name": user.billing_name,
+            "cpfCnpj": user.billing_cpf,
+            "email": user.email,
+            "externalReference": user.id,
+            "notificationDisabled": True,
+        },
+    )
+    if response.status_code != 200:
+        log.warning("asaas customer refused: %s %s", response.status_code, response.text[:300])
+        raise PaymentsUnavailable(f"asaas customer: {response.status_code}")
+    customer_id = str(response.json()["id"])
+    setattr(user, field, customer_id)
+    session.flush()
+    return customer_id
 
 
 class PlanRequiredForPacks(Exception):
@@ -107,6 +175,14 @@ def start_checkout(
         created_at=now,
         environment=environment,
     )
+    if user.billing_cpf:
+        # Nome e CPF já guardados: assinatura (ou cobrança) direto na API, e a
+        # pessoa vai para a fatura, que já mostra o comprador e pede só o
+        # cartão. O Checkout do Asaas exigiria o cadastro completo.
+        _start_card_invoice(session, row, user, product, environment, now)
+        session.add(row)
+        session.flush()
+        return row
     body = _checkout_body(product, row.id, user.email, now, environment)
     try:
         with _client(environment) as client:
@@ -122,6 +198,76 @@ def start_checkout(
     session.add(row)
     session.flush()
     return row
+
+
+def _post_with_callback(client: httpx.Client, path: str, body: dict, back: str) -> httpx.Response:
+    """Pede a volta automática ao Mnemos depois de pagar. Sem um site
+    cadastrado na conta do Asaas ele recusa a volta: tenta de novo sem ela."""
+    response = client.post(
+        path, json={**body, "callback": {"successUrl": back, "autoRedirect": True}}
+    )
+    if response.status_code == 400 and "domínio" in response.text:
+        response = client.post(path, json=body)
+    return response
+
+
+def _start_card_invoice(
+    session: Session,
+    row: PaymentCheckout,
+    user: User,
+    product: Product,
+    environment: str,
+    now: datetime,
+) -> None:
+    base = get_settings().public_web_url.rstrip("/")
+    back = f"{base}/carteira?pagamento={row.id}"
+    today = now.astimezone(credits.TZ).date().isoformat()
+    common = {
+        "billingType": "CREDIT_CARD",
+        "value": product.price_cents / 100,
+        "description": f"Mnemos · {product.label}",
+        "externalReference": row.id,
+    }
+    try:
+        with _client(environment) as client:
+            customer = _customer(session, user, environment, client)
+            if product.recurring:
+                created = _post_with_callback(
+                    client,
+                    "/subscriptions",
+                    {**common, "customer": customer, "nextDueDate": today, "cycle": "MONTHLY"},
+                    back,
+                )
+                if created.status_code != 200:
+                    log.warning(
+                        "asaas subscription refused: %s %s", created.status_code, created.text[:300]
+                    )
+                    raise PaymentsUnavailable(f"asaas subscription: {created.status_code}")
+                # O id da assinatura no lugar do checkout: marca a compra como
+                # assinatura nova (não renovação) no painel e no reembolso.
+                row.provider_checkout_id = str(created.json()["id"])[:80]
+                listed = client.get(f"/subscriptions/{row.provider_checkout_id}/payments")
+                payment = (
+                    (listed.json().get("data") or [{}])[0] if listed.status_code == 200 else {}
+                )
+            else:
+                created = _post_with_callback(
+                    client, "/payments", {**common, "customer": customer, "dueDate": today}, back
+                )
+                if created.status_code != 200:
+                    log.warning(
+                        "asaas card charge refused: %s %s", created.status_code, created.text[:300]
+                    )
+                    raise PaymentsUnavailable(f"asaas charge: {created.status_code}")
+                payment = created.json()
+    except httpx.HTTPError as exc:
+        raise PaymentsUnavailable(f"asaas unreachable: {exc}") from exc
+    if not payment.get("id") or not payment.get("invoiceUrl"):
+        raise PaymentsUnavailable("asaas: no invoice")
+    row.provider_payment_id = str(payment["id"])
+    row.provider_customer_id = customer
+    row.billing_type = "CREDIT_CARD"
+    row.link = str(payment["invoiceUrl"])
 
 
 def _checkout_body(
@@ -461,6 +607,83 @@ def cancel_renewal(
     session.flush()
     plan = PRODUCTS[row.product].plan
     return user.ai_plan_until if plan == IA else user.essential_until
+
+
+@dataclass
+class PixCharge:
+    row: PaymentCheckout
+    qr_png: str  # base64
+    payload: str  # o "copia e cola"
+    expires_at: str | None
+
+
+def start_pix(
+    session: Session, user_id: str, product_key: str, *, now: datetime | None = None
+) -> PixCharge:
+    """Pix sem sair do Mnemos: uma cobrança avulsa no Asaas e o QR dela.
+
+    Os créditos (ou o mês de plano) só entram quando o Asaas avisar que o
+    pagamento entrou, pelo mesmo webhook do checkout.
+    """
+    now = now or datetime.now(UTC)
+    product = PRODUCTS.get(product_key)
+    if product is None or product.recurring:
+        raise UnknownProduct(product_key)
+    user = session.get(User, user_id)
+    if user is None or not user.email:
+        raise PaymentsUnavailable("account without email")
+    if product.credits and credits.tier_of(user, now) == credits.FREE:
+        raise PlanRequiredForPacks(product.key)
+    if not user.billing_cpf:
+        raise ProfileRequired(user_id)
+    environment = environment_for(user)
+    if not pix_enabled(environment):
+        raise PaymentsUnavailable(f"pix disabled for {environment}")
+    row = PaymentCheckout(
+        id=secrets.token_hex(18),
+        user_id=user_id,
+        product=product.key,
+        value_cents=product.price_cents,
+        credits=product.credits,
+        status="pending",
+        created_at=now,
+        environment=environment,
+        billing_type="PIX",
+    )
+    try:
+        with _client(environment) as client:
+            customer = _customer(session, user, environment, client)
+            created = client.post(
+                "/payments",
+                json={
+                    "customer": customer,
+                    "billingType": "PIX",
+                    "value": product.price_cents / 100,
+                    "dueDate": now.astimezone(credits.TZ).date().isoformat(),
+                    "description": f"Mnemos · {product.label}",
+                    "externalReference": row.id,
+                },
+            )
+            if created.status_code != 200:
+                log.warning("asaas pix refused: %s %s", created.status_code, created.text[:300])
+                raise PaymentsUnavailable(f"asaas pix: {created.status_code}")
+            payment_id = str(created.json()["id"])
+            qr = client.get(f"/payments/{payment_id}/pixQrCode")
+            if qr.status_code != 200:
+                raise PaymentsUnavailable(f"asaas pix qr: {qr.status_code}")
+            data = qr.json()
+    except httpx.HTTPError as exc:
+        raise PaymentsUnavailable(f"asaas unreachable: {exc}") from exc
+    row.provider_payment_id = payment_id
+    row.provider_customer_id = customer
+    session.add(row)
+    session.flush()
+    return PixCharge(
+        row=row,
+        qr_png=str(data.get("encodedImage") or ""),
+        payload=str(data.get("payload") or ""),
+        expires_at=data.get("expirationDate"),
+    )
 
 
 def checkout_status(session: Session, user_id: str, checkout_id: str) -> PaymentCheckout | None:

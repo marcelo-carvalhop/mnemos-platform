@@ -55,6 +55,23 @@ export interface Wallet {
   history: CreditLine[];
 }
 
+export interface PaymentProfile {
+  ready: boolean;
+  name: string | null;
+  /** Mascarado: "***.982.247-**". */
+  cpf: string | null;
+}
+
+export interface PixCharge {
+  id: string;
+  /** PNG em base64. */
+  qr_png: string;
+  /** O "copia e cola". */
+  payload: string;
+  expires_at: string | null;
+  value_cents: number;
+}
+
 export type Product =
   'plan' | 'plan_month' | 'essential' | 'essential_month' | 'pack_200' | 'pack_500';
 
@@ -105,6 +122,38 @@ export class Credits {
       );
       await this.refresh();
       return r.plan_until;
+    } catch (e) {
+      throw toFailure(e);
+    }
+  }
+
+  /** Nome e CPF guardados para cobrar (o CPF volta mascarado). */
+  async profile(): Promise<PaymentProfile> {
+    try {
+      return await firstValueFrom(
+        this.http.get<PaymentProfile>(`${this.baseUrl}/v1/payments/profile`),
+      );
+    } catch (e) {
+      throw toFailure(e);
+    }
+  }
+
+  async saveProfile(name: string, cpf: string): Promise<PaymentProfile> {
+    try {
+      return await firstValueFrom(
+        this.http.put<PaymentProfile>(`${this.baseUrl}/v1/payments/profile`, { name, cpf }),
+      );
+    } catch (e) {
+      throw toFailure(e);
+    }
+  }
+
+  /** Cria a cobrança Pix e devolve o QR para mostrar aqui mesmo. */
+  async startPix(product: Product): Promise<PixCharge> {
+    try {
+      return await firstValueFrom(
+        this.http.post<PixCharge>(`${this.baseUrl}/v1/payments/pix`, { product }),
+      );
     } catch (e) {
       throw toFailure(e);
     }

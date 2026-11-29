@@ -102,7 +102,7 @@ def test_a_generation_reserves_then_charges_what_came_out():
         )  # 12 reservados
         generation.complete(session, job.id, cards(9), now=NOW)
         session.commit()
-        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 9  # só 9 cobrados
+        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 9
 
 
 def test_a_failed_generation_costs_nothing():
