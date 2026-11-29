@@ -213,7 +213,7 @@ h1 {
   border-radius: 4px;
 }
 .decks .bar .due {
-  background: var(--mn-terracotta);
+  background: var(--mn-accent);
 }
 .decks .bar .mature {
   background: var(--mn-highlight);
@@ -230,7 +230,8 @@ h1 {
   color: var(--mn-text-muted);
 }
 .decks .meta .due {
-  color: var(--mn-again);
+  color: var(--mn-text);
+  font-weight: 600;
 }
 .decks .meta .total {
   color: var(--mn-text-fainter);
@@ -252,7 +253,7 @@ h1 {
   background: var(--mn-highlight);
 }
 .decks .meta .due .dot {
-  background: var(--mn-terracotta);
+  background: var(--mn-accent);
 }
 .decks .meta .total .dot {
   background: var(--mn-accent-60);

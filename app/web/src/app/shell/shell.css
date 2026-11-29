@@ -93,13 +93,13 @@
   font-weight: 600;
 }
 
-/* Coral, não lavanda: o número ao lado de "Hoje" é o que vence, e vencimento
- * tem uma cor só em todo o produto. */
+/* O número ao lado de "Hoje" é o que vence; vencimento tem uma cor só em todo
+ * o produto: azul-marinho com texto branco (contraste alto). */
 .badge {
   font-size: 11.5px;
   font-weight: 600;
-  background: var(--mn-terracotta);
-  color: var(--mn-on-terracotta);
+  background: var(--mn-accent);
+  color: var(--mn-text-on-accent);
   border-radius: var(--mn-radius-pill);
   padding: 2px 8px;
 }
@@ -396,8 +396,8 @@
     min-width: 18px;
     padding: 1px 5px;
     border-radius: var(--mn-radius-pill);
-    background: var(--mn-terracotta);
-    color: var(--mn-on-terracotta);
+    background: var(--mn-accent);
+    color: var(--mn-text-on-accent);
     font-size: 10.5px;
     font-weight: 600;
     line-height: 16px;

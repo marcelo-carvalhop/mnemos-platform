@@ -43,9 +43,7 @@ import { Sync } from '../../core/sync';
       <header class="bar">
         <p class="mn-mono">{{ decided().length }} de {{ total() }}</p>
         @if (decided().length > 0) {
-          <button class="undo" type="button" [disabled]="busy()" (click)="undo()">
-            Desfazer <kbd class="mn-mono">Z</kbd>
-          </button>
+          <button class="undo" type="button" [disabled]="busy()" (click)="undo()">Desfazer</button>
         }
       </header>
 
@@ -65,10 +63,10 @@ import { Sync } from '../../core/sync';
 
         <div class="actions">
           <button class="discard" type="button" [disabled]="busy()" (click)="decide('discarded')">
-            Descartar <kbd class="mn-mono">D</kbd>
+            Descartar
           </button>
           <button class="approve" type="button" [disabled]="busy()" (click)="decide('approved')">
-            Aprovar <kbd class="mn-mono">A</kbd>
+            Aprovar
           </button>
         </div>
 

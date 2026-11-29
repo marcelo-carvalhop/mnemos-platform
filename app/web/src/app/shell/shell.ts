@@ -93,7 +93,6 @@ import { Sync } from '../core/sync';
 
           <a class="write" routerLink="/criar">
             <span>Criar</span>
-            <kbd class="mn-mono">N</kbd>
           </a>
 
           <!-- O caminho de volta para uma geração, em qualquer tela. -->
@@ -420,7 +419,8 @@ export class Shell {
   /** A revisão é modo de foco: a moldura sai de cena enquanto ela dura. */
   protected readonly focus = computed(() => this.route().startsWith('/estudar'));
 
-  protected readonly dueCount = computed(() => this.store.due().length);
+  /** Zero (sem selo) até a primeira sincronia: antes dela a fila está inflada. */
+  protected readonly dueCount = computed(() => (this.sync.settled() ? this.store.due().length : 0));
 
   /** Quantos cards a biblioteca tem, ao lado do seu nome na navegação. */
   protected readonly cardCount = computed(() => this.store.liveCards().length);

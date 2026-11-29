@@ -47,6 +47,13 @@ export class Sync {
   readonly phase = signal<SyncPhase>('idle');
   readonly lastSuccess = signal<Date | null>(null);
   readonly message = signal<string | null>(null);
+  /**
+   * A primeira sincronia desta sessão já terminou (bem ou mal). Antes dela, a
+   * fila não é confiável: o pull traz os cards antes do histórico, e nesse
+   * meio-tempo todo card parece vencido (127 em vez de 41). Quem mostra
+   * números espera por isto.
+   */
+  readonly settled = signal(false);
 
   private running: Promise<void> | null = null;
 
@@ -64,6 +71,14 @@ export class Sync {
   }
 
   private async run(): Promise<void> {
+    try {
+      await this.runOnce();
+    } finally {
+      this.settled.set(true);
+    }
+  }
+
+  private async runOnce(): Promise<void> {
     if (!this.session.signedIn()) return;
 
     this.phase.set('syncing');

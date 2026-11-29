@@ -34,142 +34,168 @@ import { OpenGenerations } from '../create/open-generations';
       </div>
       <div class="actions">
         <app-chat-panel [context]="chatContext()" label="Tirar dúvidas com IA" />
-        @if (due().length > 0) {
-          <a class="primary" routerLink="/estudar">
-            Estudar agora
-            <kbd class="mn-mono">espaço</kbd>
-          </a>
+        @if (sync.settled() && due().length > 0) {
+          <a class="primary" routerLink="/estudar"> Estudar agora </a>
         }
       </div>
     </header>
 
-    <div class="split">
-      <!-- O bloco-âncora. Existe em todos os três estados: com fila, sem fila
-           e sem cards. Um vazio centralizado no lugar dele deixaria a tela sem
-           dizer nada no dia em que não há o que fazer. -->
-      <section class="anchor mn-panel" aria-label="O que vence agora">
-        @if (due().length > 0) {
-          <p class="eyebrow mn-mono">Vencendo agora</p>
-          <p class="figure">
-            <span class="n">{{ due().length }}</span>
-            <span class="unit">cards em {{ plural(byDeck().length, 'baralho', 'baralhos') }}</span>
-          </p>
-          <div class="split-bar" aria-hidden="true">
-            @for (row of byDeck(); track row.deck.id) {
-              <span [style.flex]="row.count" [class.second]="!$first"></span>
-            }
-          </div>
-          <p class="legend">
-            @for (row of byDeck(); track row.deck.id) {
-              <span>{{ row.deck.name }} {{ row.count }}</span>
-            }
-          </p>
-        } @else if (hasCards()) {
-          <p class="eyebrow mn-mono">Nada vencendo</p>
-          <p class="figure"><span class="n">0</span><span class="unit">cards para hoje</span></p>
-          <p class="prose">
-            Sua memória segue trabalhando sozinha. Voltamos a te chamar quando algo estiver prestes
-            a escapar.
-          </p>
-        } @else {
-          <p class="eyebrow mn-mono">Comece por aqui</p>
-          <p class="figure"><span class="n">0</span><span class="unit">cards ainda</span></p>
-          <p class="prose">
-            Diga o que você quer aprender e a IA escreve os cards. Você aprova um por um antes de
-            qualquer coisa virar baralho.
-          </p>
-          <a class="cta" routerLink="/criar">Criar com IA</a>
+    @if (!sync.settled()) {
+      <div class="split" aria-busy="true" aria-label="Carregando sua fila">
+        <section class="anchor mn-panel skeleton">
+          <span class="sk sk-eyebrow"></span>
+          <span class="sk sk-figure"></span>
+          <span class="sk sk-bar"></span>
+          <span class="sk sk-line"></span>
+          <span class="sk sk-line short"></span>
+        </section>
+        <div class="stack">
+          <section class="tile pair skeleton">
+            <span class="sk sk-eyebrow"></span>
+            <span class="sk sk-figure small"></span>
+          </section>
+          <section class="tile skeleton">
+            <span class="sk sk-eyebrow"></span>
+            <span class="sk sk-bar"></span>
+          </section>
+        </div>
+      </div>
+      <div class="skeleton-list">
+        @for (row of [1, 2, 3, 4]; track row) {
+          <span class="sk sk-row"></span>
         }
-      </section>
-
-      <div class="stack">
-        <section class="tile pair" aria-label="Memória e retenção">
-          <!-- A cor do numeral segue a métrica, não a tela: memória acumulada
-               é lavanda e retenção é menta **em toda superfície**. Antes eram
-               quatro telas com quatro critérios — o mesmo "98%" saía lavanda
-               aqui e menta em Progresso. Saúde e Fitness pintam o número com a
-               cor da categoria, sempre a mesma para a mesma medida. -->
-          <div>
-            <p class="eyebrow mn-mono">Memória acumulada</p>
-            <p class="figure small accent">
-              <span class="n">{{ memory() }}</span>
+      </div>
+    } @else {
+      <div class="split">
+        <!-- O bloco-âncora. Existe em todos os três estados: com fila, sem fila
+             e sem cards. Um vazio centralizado no lugar dele deixaria a tela sem
+             dizer nada no dia em que não há o que fazer. -->
+        <section class="anchor mn-panel" aria-label="O que vence agora">
+          @if (due().length > 0) {
+            <p class="eyebrow mn-mono">Vencendo agora</p>
+            <p class="figure">
+              <span class="n">{{ due().length }}</span>
+              <span class="unit"
+                >cards em {{ plural(byDeck().length, 'baralho', 'baralhos') }}</span
+              >
             </p>
-          </div>
-          <div class="right">
-            <p class="eyebrow mn-mono">Retenção 90 d</p>
-            <p class="figure small settled">
-              <span class="n">{{ retention() }}</span>
+            <div class="split-bar" aria-hidden="true">
+              @for (row of byDeck(); track row.deck.id) {
+                <span [style.flex]="row.count" [class.second]="!$first"></span>
+              }
+            </div>
+            <p class="legend">
+              @for (row of byDeck(); track row.deck.id) {
+                <span>{{ row.deck.name }} {{ row.count }}</span>
+              }
             </p>
-          </div>
+          } @else if (hasCards()) {
+            <p class="eyebrow mn-mono">Nada vencendo</p>
+            <p class="figure"><span class="n">0</span><span class="unit">cards para hoje</span></p>
+            <p class="prose">
+              Sua memória segue trabalhando sozinha. Voltamos a te chamar quando algo estiver
+              prestes a escapar.
+            </p>
+          } @else {
+            <p class="eyebrow mn-mono">Comece por aqui</p>
+            <p class="figure"><span class="n">0</span><span class="unit">cards ainda</span></p>
+            <p class="prose">
+              Diga o que você quer aprender e a IA escreve os cards. Você aprova um por um antes de
+              qualquer coisa virar baralho.
+            </p>
+            <a class="cta" routerLink="/criar">Criar com IA</a>
+          }
         </section>
 
-        <section class="tile" aria-label="Sequência">
-          <p class="eyebrow mn-mono">
-            Meta de hoje · {{ store.studiedToday() }} de {{ store.dailyGoal() }}
-          </p>
-          <div class="week">
-            @for (day of week(); track day.label) {
-              <div>
-                <span class="bar" [class.met]="day.met" [class.today]="day.today"></span>
-                <span class="mn-mono">{{ day.label }}</span>
-              </div>
-            }
+        <div class="stack">
+          <section class="tile pair" aria-label="Memória e retenção">
+            <!-- A cor do numeral segue a métrica, não a tela: memória acumulada
+                 é lavanda e retenção é menta **em toda superfície**. Antes eram
+                 quatro telas com quatro critérios — o mesmo "98%" saía lavanda
+                 aqui e menta em Progresso. Saúde e Fitness pintam o número com a
+                 cor da categoria, sempre a mesma para a mesma medida. -->
+            <div>
+              <p class="eyebrow mn-mono">Memória acumulada</p>
+              <p class="figure small accent">
+                <span class="n">{{ memory() }}</span>
+              </p>
+            </div>
+            <div class="right">
+              <p class="eyebrow mn-mono">Retenção 90 d</p>
+              <p class="figure small settled">
+                <span class="n">{{ retention() }}</span>
+              </p>
+            </div>
+          </section>
+
+          <section class="tile" aria-label="Sequência">
+            <p class="eyebrow mn-mono">
+              Meta de hoje · {{ store.studiedToday() }} de {{ store.dailyGoal() }}
+            </p>
+            <div class="week">
+              @for (day of week(); track day.label) {
+                <div>
+                  <span class="bar" [class.met]="day.met" [class.today]="day.today"></span>
+                  <span class="mn-mono">{{ day.label }}</span>
+                </div>
+              }
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="split">
+        <section aria-label="A fila de hoje">
+          <div class="section-head">
+            <h2>A fila de hoje</h2>
+            <a routerLink="/biblioteca">Ver todos os baralhos</a>
           </div>
+          @if (byDeck().length > 0) {
+            <ul class="decks">
+              @for (row of byDeck(); track row.deck.id) {
+                <li>
+                  <span class="rule" aria-hidden="true"></span>
+                  <span class="who">
+                    <span class="name">{{ row.deck.name }}</span>
+                    <span class="meta">
+                      {{ plural(store.cardsOfDeck(row.deck.id).length, 'card', 'cards') }} ·
+                      {{ plural(store.matureCount(row.deck.id), 'maduro', 'maduros') }}
+                    </span>
+                  </span>
+                  <span class="badge">{{ row.count }} hoje</span>
+                  <a class="ghost" routerLink="/estudar" [queryParams]="{ baralho: row.deck.id }"
+                    >Estudar</a
+                  >
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="prose muted">Nenhum baralho com cards vencendo hoje.</p>
+          }
+        </section>
+
+        <section aria-label="Próximos 14 dias">
+          <div class="section-head"><h2>Próximos 14 dias</h2></div>
+          @if (forecast().length > 0) {
+            <div class="forecast">
+              @for (day of forecast(); track day.label) {
+                <div>
+                  <span
+                    class="bar"
+                    [style.height.px]="day.height"
+                    [class.peak]="day.peak"
+                    [class.empty]="day.empty"
+                  ></span>
+                  <span class="mn-mono">{{ day.label }}</span>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="prose muted">Nada vencendo nas próximas duas semanas.</p>
+          }
         </section>
       </div>
-    </div>
-
-    <div class="split">
-      <section aria-label="A fila de hoje">
-        <div class="section-head">
-          <h2>A fila de hoje</h2>
-          <a routerLink="/biblioteca">Ver todos os baralhos</a>
-        </div>
-        @if (byDeck().length > 0) {
-          <ul class="decks">
-            @for (row of byDeck(); track row.deck.id) {
-              <li>
-                <span class="rule" aria-hidden="true"></span>
-                <span class="who">
-                  <span class="name">{{ row.deck.name }}</span>
-                  <span class="meta">
-                    {{ plural(store.cardsOfDeck(row.deck.id).length, 'card', 'cards') }} ·
-                    {{ plural(store.matureCount(row.deck.id), 'maduro', 'maduros') }}
-                  </span>
-                </span>
-                <span class="badge">{{ row.count }} hoje</span>
-                <a class="ghost" routerLink="/estudar" [queryParams]="{ baralho: row.deck.id }"
-                  >Estudar</a
-                >
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="prose muted">Nenhum baralho com cards vencendo hoje.</p>
-        }
-      </section>
-
-      <section aria-label="Próximos 14 dias">
-        <div class="section-head"><h2>Próximos 14 dias</h2></div>
-        @if (forecast().length > 0) {
-          <div class="forecast">
-            @for (day of forecast(); track day.label) {
-              <div>
-                <span
-                  class="bar"
-                  [style.height.px]="day.height"
-                  [class.peak]="day.peak"
-                  [class.empty]="day.empty"
-                ></span>
-                <span class="mn-mono">{{ day.label }}</span>
-              </div>
-            }
-          </div>
-        } @else {
-          <p class="prose muted">Nada vencendo nas próximas duas semanas.</p>
-        }
-      </section>
-    </div>
+    }
 
     @if (sync.phase() === 'failed' && sync.message()) {
       <p class="problem" role="status">Não consegui sincronizar: {{ sync.message() }}</p>

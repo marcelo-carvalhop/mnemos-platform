@@ -111,10 +111,7 @@ import { ChatPanel } from '../chat/chat-panel';
            da dobra e a pessoa tinha de rolar para responder. -->
       <div class="dock">
         @if (!revealed()) {
-          <button class="reveal" type="button" (click)="reveal()">
-            Ver a resposta
-            <kbd class="mn-mono">espaço</kbd>
-          </button>
+          <button class="reveal" type="button" (click)="reveal()">Ver a resposta</button>
         } @else {
           <p class="eyebrow mn-mono centred">Como foi?</p>
           <div class="grades" role="group" aria-label="Como foi">
@@ -125,7 +122,6 @@ import { ChatPanel } from '../chat/chat-panel';
                 (click)="answer(grade)"
                 [attr.aria-label]="labels[grade] + ', volta em ' + (intervals()[grade] | interval)"
               >
-                <kbd class="mn-mono">{{ grade }}</kbd>
                 <span class="name">{{ labels[grade] }}</span>
                 <!-- §5.8.3: o intervalo aparece antes da escolha, não depois. -->
                 <span class="when mn-mono">{{ intervals()[grade] | interval }}</span>
