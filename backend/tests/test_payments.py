@@ -82,7 +82,7 @@ def send(payload: dict, token: str | None = TOKEN):
 
 def test_a_pack_is_credited_only_when_asaas_says_it_was_paid(setup):
     user_id, headers = member()
-    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_200"})
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_150"})
     assert r.status_code == 200
     checkout_id = r.json()["id"]
     path, body = setup.calls[0]
@@ -108,7 +108,7 @@ def test_a_pack_is_credited_only_when_asaas_says_it_was_paid(setup):
     assert send(notice("CHECKOUT_PAID", checkout={"id": provider_id})).status_code == 200
 
     with SessionLocal() as session:
-        assert credits.wallet(session, user_id).extra_left == 200
+        assert credits.wallet(session, user_id).extra_left == 150
     status = client.get(f"/v1/payments/checkout/{checkout_id}", headers=headers).json()
     assert status["status"] == "paid"
 
@@ -155,7 +155,7 @@ def test_without_a_key_nothing_is_charged(monkeypatch):
     monkeypatch.setattr(get_settings(), "asaas_api_key", "")
     monkeypatch.setattr(payments, "_client", REAL_CLIENT)
     _, headers = member()
-    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_500"})
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_400"})
     assert r.status_code == 503
     assert r.json()["detail"] == "payments_unavailable"
 
@@ -179,8 +179,32 @@ def test_one_month_by_pix_grants_the_plan_without_renewing(setup):
 def test_without_a_pix_key_packs_go_by_card_only(setup, monkeypatch):
     monkeypatch.setattr(get_settings(), "asaas_pix", False)
     _, headers = member()
-    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_500"})
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_400"})
     assert r.status_code == 200
     _, body = setup.calls[0]
     assert body["billingTypes"] == ["CREDIT_CARD"]
     assert client.get("/v1/credits", headers=headers).json()["pix"] is False
+
+
+def test_an_old_pack_is_no_longer_sold_but_an_open_purchase_of_it_still_pays_in_full(setup):
+    user_id, headers = member()
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_200"})
+    assert r.status_code == 422
+    assert "pack_200" not in {
+        p["product"] for p in client.get("/v1/credits", headers=headers).json()["packs"]
+    }
+
+    # Uma compra do pacote antigo, aberta antes da troca, paga depois dela.
+    checkout_id = client.post(
+        "/v1/payments/checkout", headers=headers, json={"product": "pack_150"}
+    ).json()["id"]
+    with SessionLocal() as session:
+        from app.models import PaymentCheckout
+
+        row = session.get(PaymentCheckout, checkout_id)
+        row.product = "pack_200"
+        provider_id = row.provider_checkout_id
+        session.commit()
+    assert send(notice("CHECKOUT_PAID", checkout={"id": provider_id})).status_code == 200
+    with SessionLocal() as session:
+        assert credits.wallet(session, user_id).extra_left == 200

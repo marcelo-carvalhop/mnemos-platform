@@ -152,11 +152,11 @@ def test_open_signup_takes_an_optional_invite(monkeypatch):
 
 def test_packs_are_only_for_subscribers():
     user_id, headers = member()
-    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_200"})
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_150"})
     assert r.status_code == 403
     assert r.json()["detail"] == "plan_required_for_packs"
     set_user(user_id, essential_until=datetime.now(UTC) + timedelta(days=5))
-    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_200"})
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_150"})
     assert r.status_code == 200
 
 

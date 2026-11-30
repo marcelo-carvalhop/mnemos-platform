@@ -110,7 +110,7 @@ def test_the_card_goes_to_the_invoice_and_the_customer_is_made_once(asaas):
     r = client.post("/v1/payments/checkout", headers=headers, json={"product": "plan"})
     assert r.status_code == 200 and r.json()["link"] == "https://inv/s"
     subscriber(user_id)
-    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_200"})
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_150"})
     assert r.status_code == 200 and r.json()["link"] == "https://inv/p"
     customers = [c for c in asaas.calls if c[1] == "/customers"]
     assert len(customers) == 1 and customers[0][2]["cpfCnpj"] == CPF
@@ -130,13 +130,13 @@ def test_the_card_goes_to_the_invoice_and_the_customer_is_made_once(asaas):
             },
         )
         session.commit()
-    assert client.get("/v1/credits", headers=headers).json()["extra_left"] == 200
+    assert client.get("/v1/credits", headers=headers).json()["extra_left"] == 150
 
 
 def test_pix_without_a_profile_asks_for_it():
     user_id, headers = member()
     subscriber(user_id)
-    r = client.post("/v1/payments/pix", headers=headers, json={"product": "pack_200"})
+    r = client.post("/v1/payments/pix", headers=headers, json={"product": "pack_150"})
     assert r.status_code == 409 and r.json()["detail"] == "profile_required"
 
 
@@ -144,7 +144,7 @@ def test_pix_shows_the_qr_and_credits_arrive_with_the_notice(asaas):
     user_id, headers = member()
     subscriber(user_id)
     client.put("/v1/payments/profile", headers=headers, json={"name": "Ana Souza", "cpf": CPF})
-    r = client.post("/v1/payments/pix", headers=headers, json={"product": "pack_200"})
+    r = client.post("/v1/payments/pix", headers=headers, json={"product": "pack_150"})
     assert r.status_code == 200, r.text
     pix = r.json()
     assert pix["payload"].startswith("000201") and pix["qr_png"] and pix["value_cents"] == 990
@@ -162,4 +162,4 @@ def test_pix_shows_the_qr_and_credits_arrive_with_the_notice(asaas):
         session.commit()
     status = client.get(f"/v1/payments/checkout/{pix['id']}", headers=headers).json()
     assert status["status"] == "paid"
-    assert client.get("/v1/credits", headers=headers).json()["extra_left"] == 200
+    assert client.get("/v1/credits", headers=headers).json()["extra_left"] == 150

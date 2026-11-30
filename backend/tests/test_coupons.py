@@ -179,7 +179,7 @@ def test_a_bad_expired_or_used_up_coupon_is_refused():
     subscriber(user_id)
     ok = new_coupon()
     r = client.post(
-        "/v1/payments/checkout", headers=headers, json={"product": "pack_200", "coupon": ok}
+        "/v1/payments/checkout", headers=headers, json={"product": "pack_150", "coupon": ok}
     )
     assert r.status_code == 422 and r.json()["detail"] == "coupon_not_for_product"
     single = new_coupon(max_uses=1)

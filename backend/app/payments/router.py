@@ -18,7 +18,7 @@ log = logging.getLogger("app.payments")
 
 
 class CheckoutRequest(BaseModel):
-    product: Literal["plan", "plan_month", "essential", "essential_month", "pack_200", "pack_500"]
+    product: Literal["plan", "plan_month", "essential", "essential_month", "pack_150", "pack_400"]
     coupon: str | None = Field(default=None, max_length=40)
 
 
@@ -34,7 +34,7 @@ class ProfileResponse(BaseModel):
 
 
 class PixRequest(BaseModel):
-    product: Literal["plan_month", "essential_month", "pack_200", "pack_500"]
+    product: Literal["plan_month", "essential_month", "pack_150", "pack_400"]
     coupon: str | None = Field(default=None, max_length=40)
 
 

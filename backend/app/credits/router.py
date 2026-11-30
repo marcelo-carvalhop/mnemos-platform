@@ -154,7 +154,7 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
         packs=[
             CreditPack(product=p.key, credits=p.credits, price_cents=p.price_cents, label=p.label)
             for p in PRODUCTS.values()
-            if p.credits
+            if p.credits and p.for_sale
         ],
         plan_price_cents=PRODUCTS["plan"].price_cents,
         pix=payments.pix_enabled(payments.environment_for(user)),

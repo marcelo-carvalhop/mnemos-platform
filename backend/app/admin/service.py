@@ -578,12 +578,20 @@ def payments_page(
             ("plan_month", "Com IA, 1 mês avulso"),
             ("essential", "Essencial, mensal no cartão"),
             ("essential_month", "Essencial, 1 mês avulso"),
-            ("pack_200", "Pacote +200"),
-            ("pack_500", "Pacote +500"),
         )
+    ] + [
+        MixLine(
+            product=p.key,
+            label=f"Pacote +{p.credits}" + ("" if p.for_sale else " (antigo)"),
+            count=mix_by.get(p.key, (0, 0))[0],
+            net_cents=mix_by.get(p.key, (0, 0))[1],
+        )
+        for p in PRODUCTS.values()
+        if p.credits and (p.for_sale or mix_by.get(p.key, (0, 0))[0])
     ]
-    packs_sold = mix_by.get("pack_200", (0, 0))[0] + mix_by.get("pack_500", (0, 0))[0]
-    pack_credits = 200 * mix_by.get("pack_200", (0, 0))[0] + 500 * mix_by.get("pack_500", (0, 0))[0]
+    packs = [p for p in PRODUCTS.values() if p.credits]
+    packs_sold = sum(mix_by.get(p.key, (0, 0))[0] for p in packs)
+    pack_credits = sum(p.credits * mix_by.get(p.key, (0, 0))[0] for p in packs)
 
     subscribers = int(
         session.execute(

@@ -81,7 +81,7 @@ def test_a_new_month_starts_with_the_plan_credits():
         0,
     )
     assert body["costs"] == {"per_card": 1, "per_page": 2, "per_question": 1}
-    assert {p["product"] for p in body["packs"]} == {"pack_200", "pack_500"}
+    assert {p["product"] for p in body["packs"]} == {"pack_150", "pack_400"}
 
 
 def test_a_generation_reserves_then_charges_what_came_out():

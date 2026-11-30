@@ -21,6 +21,9 @@ class Product:
     credits: int  # créditos avulsos; 0 para os planos
     recurring: bool  # assinatura mensal (só cartão)
     plan: str | None  # o plano que libera: "ia", "essencial" ou nenhum
+    # Fora de venda: só continua aqui para pagar (ou estornar) o que foi
+    # comprado antes com aquele valor.
+    for_sale: bool = True
 
     @property
     def grants_plan(self) -> bool:
@@ -34,8 +37,12 @@ PRODUCTS: dict[str, Product] = {
     "essential_month": Product(
         "essential_month", "Plano Essencial · 1 mês", 1990, 0, False, ESSENTIAL
     ),
-    "pack_200": Product("pack_200", "+200 créditos de IA", 990, 200, False, None),
-    "pack_500": Product("pack_500", "+500 créditos de IA", 1990, 500, False, None),
+    # A recarga sai mais cara por crédito que o plano com IA: o plano é o bom negócio.
+    "pack_150": Product("pack_150", "+150 créditos de IA", 990, 150, False, None),
+    "pack_400": Product("pack_400", "+400 créditos de IA", 1990, 400, False, None),
+    # Os pacotes de antes de 30/11/2026.
+    "pack_200": Product("pack_200", "+200 créditos de IA", 990, 200, False, None, for_sale=False),
+    "pack_500": Product("pack_500", "+500 créditos de IA", 1990, 500, False, None, for_sale=False),
 }
 
 # As assinaturas: cobranças dos meses seguintes renovam o plano delas.

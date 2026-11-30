@@ -194,7 +194,7 @@ def test_a_test_account_pays_in_the_sandbox(monkeypatch, setup):
     assert r.status_code == 200 and r.json()["test"] is True
     assert client.get("/v1/credits", headers=person_headers).json()["pix"] is False
 
-    r = client.post("/v1/payments/checkout", headers=person_headers, json={"product": "pack_200"})
+    r = client.post("/v1/payments/checkout", headers=person_headers, json={"product": "pack_150"})
     assert r.status_code == 200
     assert setup.envs[-1] == "sandbox"
     with SessionLocal() as session:
@@ -217,7 +217,7 @@ def test_a_test_account_pays_in_the_sandbox(monkeypatch, setup):
         headers={"asaas-access-token": SANDBOX_TOKEN},
     )
     assert r.status_code == 200
-    assert client.get("/v1/credits", headers=person_headers).json()["extra_left"] == 200
+    assert client.get("/v1/credits", headers=person_headers).json()["extra_left"] == 150
 
     # Fica fora da receita de produção e aparece no sandbox.
     prod = client.get("/v1/admin/payments?environment=production", headers=admin).json()
@@ -231,7 +231,7 @@ def test_a_test_account_pays_in_the_sandbox(monkeypatch, setup):
 
 def test_a_refund_takes_the_credits_back(setup):
     person, headers = member()
-    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_500"})
+    r = client.post("/v1/payments/checkout", headers=headers, json={"product": "pack_400"})
     checkout_id = r.json()["id"]
     with SessionLocal() as session:
         provider = session.get(PaymentCheckout, checkout_id).provider_checkout_id
@@ -258,7 +258,7 @@ def test_a_refund_takes_the_credits_back(setup):
         session.commit()
         row = session.get(PaymentCheckout, checkout_id)
         assert (row.net_cents, row.billing_type, row.provider_payment_id) == (1891, "PIX", "pay_r1")
-    assert client.get("/v1/credits", headers=headers).json()["extra_left"] == 500
+    assert client.get("/v1/credits", headers=headers).json()["extra_left"] == 400
     with SessionLocal() as session:
         payments.handle_event(
             session,

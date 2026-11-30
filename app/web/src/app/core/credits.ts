@@ -13,7 +13,7 @@ export interface CreditLine {
 }
 
 export interface CreditPack {
-  product: 'pack_200' | 'pack_500';
+  product: 'pack_150' | 'pack_400';
   credits: number;
   price_cents: number;
   label: string;
@@ -91,7 +91,7 @@ export interface PixCharge {
 }
 
 export type Product =
-  'plan' | 'plan_month' | 'essential' | 'essential_month' | 'pack_200' | 'pack_500';
+  'plan' | 'plan_month' | 'essential' | 'essential_month' | 'pack_150' | 'pack_400';
 
 /**
  * A carteira de IA: saldo, preços e extrato, e o caminho para comprar.
