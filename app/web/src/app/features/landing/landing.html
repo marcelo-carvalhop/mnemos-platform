@@ -254,6 +254,65 @@
     </p>
   </section>
 
+  <!-- Terminal e-ink: à venda, esgotado, com "Avise-me" -->
+  <section id="terminal" class="wrap section-tight">
+    <div class="terminal">
+      <figure class="terminal-shot">
+        <img
+          src="/landing/device-terminal.webp"
+          alt="O terminal Mnemos: tela de tinta eletrônica mostrando um card"
+          loading="lazy"
+          decoding="async"
+        />
+      </figure>
+      <div class="terminal-copy">
+        <p class="eyebrow accent">Terminal Mnemos</p>
+        <h2 class="title sm">
+          Estude sem abrir o celular.<br /><span class="quiet"
+            >Uma tela só para os seus cards.</span
+          >
+        </h2>
+        <p class="body">
+          Tela de tinta eletrônica, sem notificações e sem brilho na cara. Fica na mesa, mostra os
+          cards do dia e, quando você responde, o celular e o computador já sabem.
+        </p>
+        <div class="terminal-buy">
+          <p class="terminal-price">R$ 1.299,90</p>
+          <span class="soldout">Esgotado</span>
+        </div>
+        @if (terminalSent(); as address) {
+          <p class="terminal-done" role="status">
+            Pronto. Avisamos <strong>{{ address }}</strong> quando chegar o próximo lote.
+          </p>
+        } @else {
+          <form class="notify" (submit)="notifyTerminal($event)">
+            <label class="mn-sr-only" for="terminal-email">Seu e-mail</label>
+            <input
+              id="terminal-email"
+              type="email"
+              name="email"
+              autocomplete="email"
+              placeholder="seu@email.com"
+              required
+              [value]="terminalEmail()"
+              (input)="terminalEmail.set($any($event.target).value)"
+            />
+            <button class="pill lg dark" type="submit" [disabled]="terminalBusy()">
+              {{ terminalBusy() ? 'Enviando…' : 'Avise-me' }}
+            </button>
+          </form>
+          @if (terminalProblem(); as p) {
+            <p class="terminal-problem" role="alert">{{ p }}</p>
+          }
+          <p class="fine faint">
+            Acabou o estoque. Deixe seu e-mail e avisamos quando chegar o próximo lote. Só isso, sem
+            propaganda.
+          </p>
+        }
+      </div>
+    </div>
+  </section>
+
   <!-- Métrica -->
   <section class="wrap section-tight">
     <div class="metric">

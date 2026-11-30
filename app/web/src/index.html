@@ -19,7 +19,27 @@
     <link rel="icon" href="favicon-192.png?v=2" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2" sizes="180x180" />
     <meta name="theme-color" content="#fafbfc" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b1429" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0b111b" media="(prefers-color-scheme: dark)" />
+    <!-- O tema escolhido no Personalizar, antes da primeira pintura: sem isto a
+         tela piscaria em Marinho até o Angular subir. O AppearanceService
+         cuida dele depois (e da troca do sistema entre claro e escuro). -->
+    <script>
+      (function () {
+        var a = {};
+        try {
+          a = JSON.parse(localStorage.getItem('mnemos.appearance') || '{}') || {};
+        } catch (e) {}
+        var mode = a.mode || 'sistema';
+        var dark =
+          mode === 'escuro' ||
+          (mode === 'sistema' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var root = document.documentElement;
+        root.setAttribute('data-tone', dark ? 'dark' : 'light');
+        root.setAttribute('data-accent', a.accent || 'marinho');
+        root.setAttribute('data-card-size', a.size || 'm');
+        root.setAttribute('data-card-font', a.font || 'serif');
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

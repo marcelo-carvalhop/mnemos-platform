@@ -70,9 +70,7 @@ class User(Base):
     # empurra para frente). No beta toda conta com e-mail já tem o plano.
     ai_plan_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Plano Essencial pago: vale até esta data, como o de cima.
-    essential_until: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    essential_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Quem paga: nome e CPF, pedidos na primeira compra e guardados para as
     # próximas (o Asaas exige os dois para cobrar). E o cliente correspondente
     # no Asaas, um por ambiente, criado uma vez.
@@ -539,16 +537,16 @@ class AttestationChallenge(Base):
 
 
 class WaitlistEntry(Base):
-    """Quem pediu para ser avisado quando o plano com IA abrir.
+    """Quem pediu para ser avisado: o plano com IA, o terminal quando voltar.
 
     Só o e-mail e o que a pessoa pediu: não é conta, não tem senha, e nada
-    liga a linha a um usuário. Pedir de novo não cria outra linha.
+    liga a linha a um usuário. Pedir de novo a mesma coisa não cria outra linha.
     """
 
     __tablename__ = "waitlist"
 
     email: Mapped[str] = mapped_column(String(320), primary_key=True)
-    plan: Mapped[str] = mapped_column(String(20), nullable=False)
+    plan: Mapped[str] = mapped_column(String(20), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

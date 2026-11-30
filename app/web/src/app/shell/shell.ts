@@ -15,6 +15,7 @@ import { Credits } from '../core/credits';
 import { Session } from '../core/session';
 import { Store } from '../core/store';
 import { Sync } from '../core/sync';
+import { Personalize } from './personalize';
 
 /**
  * A moldura do aplicativo: navegação à esquerda, tela à direita — e, no
@@ -30,7 +31,7 @@ import { Sync } from '../core/sync';
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Personalize],
   styleUrl: './shell.css',
   template: `
     <a class="skip" href="#conteudo">Pular para o conteúdo</a>
@@ -138,6 +139,9 @@ import { Sync } from '../core/sync';
           <!-- "exact: false" como nos demais: sem isto, a rota
              "/configuracoes" deixava a barra inteira sem nenhum item marcado,
              porque o único item do rodapé não recebia a pílula. -->
+          <button class="quiet look-btn" type="button" (click)="look.showModal()">
+            <span class="chip" aria-hidden="true"></span>Personalizar
+          </button>
           <a
             class="quiet"
             routerLink="/configuracoes"
@@ -339,6 +343,13 @@ import { Sync } from '../core/sync';
                 </a>
               </li>
               <li>
+                <button type="button" (click)="more.close(); look.showModal()">
+                  <span class="chip" aria-hidden="true"></span>
+                  Personalizar
+                  <span class="chev" aria-hidden="true">›</span>
+                </button>
+              </li>
+              <li>
                 <a routerLink="/configuracoes" (click)="more.close()">
                   <svg
                     aria-hidden="true"
@@ -383,6 +394,10 @@ import { Sync } from '../core/sync';
           </div>
         </dialog>
       }
+
+      <dialog #look class="look" aria-label="Personalizar" (click)="closeOnBackdrop($event, look)">
+        <app-personalize (closed)="look.close()" />
+      </dialog>
 
       <main id="conteudo" class="content">
         <router-outlet />

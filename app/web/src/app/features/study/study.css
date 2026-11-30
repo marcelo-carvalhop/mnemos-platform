@@ -54,7 +54,7 @@
  * o que se lê do que se opera. */
 .front {
   font-family: var(--mn-font-content);
-  font-size: 26px;
+  font-size: calc(26px * var(--mn-card-scale, 1));
   line-height: 1.35;
   margin: 0;
 }
@@ -66,7 +66,7 @@
 }
 .back {
   font-family: var(--mn-font-content);
-  font-size: 20px;
+  font-size: calc(20px * var(--mn-card-scale, 1));
   line-height: 1.5;
   color: var(--mn-text-muted);
   margin: 0;
@@ -212,7 +212,7 @@
     padding: 32px 22px;
   }
   .front {
-    font-size: 22px;
+    font-size: calc(22px * var(--mn-card-scale, 1));
   }
 }
 
@@ -311,7 +311,7 @@
 
 .card .front {
   font-family: var(--mn-font-content);
-  font-size: 38px;
+  font-size: calc(38px * var(--mn-card-scale, 1));
   font-weight: 500;
   line-height: 1.28;
   margin: 16px 0 0;
@@ -323,7 +323,7 @@
   margin: 36px 0 28px;
 }
 .card .back {
-  font-size: 19px;
+  font-size: calc(19px * var(--mn-card-scale, 1));
   line-height: 1.6;
   color: var(--mn-text);
   margin: 14px 0 0;
@@ -361,7 +361,7 @@
     max-width: none;
   }
   .card .front {
-    font-size: 26px;
+    font-size: calc(26px * var(--mn-card-scale, 1));
   }
 }
 

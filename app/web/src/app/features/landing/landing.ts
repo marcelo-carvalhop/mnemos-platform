@@ -133,6 +133,31 @@ export class Landing {
     },
   ];
 
+  /** "Avise-me" do terminal esgotado. */
+  protected readonly terminalEmail = signal('');
+  protected readonly terminalBusy = signal(false);
+  protected readonly terminalSent = signal<string | null>(null);
+  protected readonly terminalProblem = signal<string | null>(null);
+
+  protected async notifyTerminal(event: Event): Promise<void> {
+    event.preventDefault();
+    const email = this.terminalEmail().trim();
+    if (!email.includes('@') || this.terminalBusy()) {
+      this.terminalProblem.set('Confira o e-mail.');
+      return;
+    }
+    this.terminalBusy.set(true);
+    this.terminalProblem.set(null);
+    try {
+      await this.session.joinWaitlist(email, 'terminal');
+      this.terminalSent.set(email);
+    } catch {
+      this.terminalProblem.set('Não consegui registrar agora. Tente de novo em instantes.');
+    } finally {
+      this.terminalBusy.set(false);
+    }
+  }
+
   constructor() {
     this.session
       .options()

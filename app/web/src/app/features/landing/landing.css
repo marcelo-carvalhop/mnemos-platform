@@ -1694,3 +1694,91 @@ details p {
 .stage-dark .web-shot {
   width: 100%;
 }
+
+/* Terminal e-ink: à venda, esgotado. */
+.terminal {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 40px 64px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raised);
+  padding: clamp(24px, 5vw, 56px);
+}
+.terminal-shot {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+}
+.terminal-shot img {
+  width: min(340px, 100%);
+  height: auto;
+}
+.terminal-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.terminal-copy .title,
+.terminal-copy .body {
+  margin: 0;
+}
+.terminal-buy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 4px;
+}
+.terminal-price {
+  margin: 0;
+  font-size: 36px;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.soldout {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mn-again);
+  background: var(--mn-again-bg);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+.notify {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.notify input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--mn-surface);
+  color: var(--mn-text);
+  font: inherit;
+  font-size: 16px;
+}
+.notify input:focus {
+  outline: none;
+  border-color: var(--mn-accent);
+  box-shadow: 0 0 0 3px var(--mn-accent-soft);
+}
+.notify .pill {
+  flex: 0 0 auto;
+}
+.terminal-done,
+.terminal-problem {
+  margin: 0;
+  font-size: 15px;
+}
+.terminal-problem {
+  color: var(--mn-again);
+}

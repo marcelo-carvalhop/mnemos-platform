@@ -113,9 +113,9 @@ export class Session {
     await this.post('/v1/auth/resend-verification', { email });
   }
 
-  /** O "Avise-me" do plano com IA. A mesma resposta para um e-mail repetido. */
-  async joinWaitlist(email: string): Promise<void> {
-    await this.post('/v1/waitlist', { email, plan: 'ai' });
+  /** "Avise-me" (o terminal esgotado, o plano com IA). A mesma resposta para um e-mail repetido. */
+  async joinWaitlist(email: string, plan: 'ai' | 'terminal' = 'ai'): Promise<void> {
+    await this.post('/v1/waitlist', { email, plan });
   }
 
   async options(): Promise<AuthOptions> {

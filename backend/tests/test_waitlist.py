@@ -60,3 +60,18 @@ def test_a_flood_is_stopped(client, monkeypatch):
     blocked = client.post("/v1/waitlist", json={"email": address()})
     assert blocked.status_code == 429
     assert int(blocked.headers["Retry-After"]) > 0
+
+
+def test_the_same_email_can_ask_for_the_terminal_too(client):
+    """O terminal esgotado tem o próprio "Avise-me": quem já pediu o plano
+    também entra na lista do terminal, e pedir de novo não duplica."""
+    email = f"t-{uuid.uuid4().hex[:8]}@example.com"
+    assert client.post("/v1/waitlist", json={"email": email}).status_code == 202
+    for _ in range(2):
+        r = client.post("/v1/waitlist", json={"email": email, "plan": "terminal"})
+        assert r.status_code == 202
+    with SessionLocal() as session:
+        plans = session.execute(
+            select(WaitlistEntry.plan).where(WaitlistEntry.email == email)
+        ).scalars()
+        assert sorted(plans) == ["ai", "terminal"]

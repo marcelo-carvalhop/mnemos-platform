@@ -1,4 +1,4 @@
-"""O "Avise-me" do plano com IA, na landing.
+"""Os "Avise-me" da landing: o plano com IA e o terminal esgotado.
 
 Sem conta: qualquer um deixa o e-mail. A resposta é a mesma para um e-mail
 novo e para um repetido, ou o formulário viraria um jeito de descobrir quem já
@@ -25,7 +25,7 @@ PER_DAY = 2000
 
 class WaitlistRequest(BaseModel):
     email: EmailStr
-    plan: Literal["ai"] = "ai"
+    plan: Literal["ai", "terminal"] = "ai"
 
 
 class WaitlistResponse(BaseModel):
@@ -53,7 +53,7 @@ def join(body: WaitlistRequest, session: DbSession) -> WaitlistResponse:
     session.execute(
         insert(WaitlistEntry)
         .values(email=email, plan=body.plan)
-        .on_conflict_do_nothing(index_elements=["email"])
+        .on_conflict_do_nothing(index_elements=["email", "plan"])
     )
     session.commit()
     return WaitlistResponse()
