@@ -156,7 +156,7 @@ def test_answers_with_the_text_of_the_reply(client, headers, fake):
     assert call["model"] == chat_model.MODEL
     assert call["max_tokens"] <= 4096
     assert call["messages"] == [{"role": "user", "content": "Pode me explicar?"}]
-    assert "português do Brasil" in system_text(call)
+    assert "português do brasil" in system_text(call).lower()
 
 
 def test_the_whole_conversation_is_sent(client, headers, fake):
@@ -212,7 +212,7 @@ def test_before_reveal_the_answer_never_reaches_the_model(client, headers, fake)
     assert "História" in sent
     assert ANSWER not in sent
     assert "1989" not in sent
-    assert "não revele a resposta" in sent
+    assert "não revele a resposta" in sent.lower()
 
 
 def test_after_reveal_the_answer_is_in_the_context(client, headers, fake):

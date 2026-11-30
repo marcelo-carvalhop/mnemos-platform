@@ -83,7 +83,7 @@ def run_one(session: Session, client: object) -> str | None:
     session.commit()
 
     try:
-        result = model_api.generate(client, content)  # type: ignore[arg-type]
+        result = model_api.generate(client, content, level)  # type: ignore[arg-type]
     except model_api.ModelUnavailable as exc:
         logger.warning("job %s: model unavailable: %s", job_id, exc)
         service.fail(session, job_id, ErrorCode.NETWORK_UNAVAILABLE, str(exc), refund=True)

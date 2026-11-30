@@ -145,6 +145,7 @@ class FakeClient:
         self._error = error
         self.calls: list[dict] = []
         self.messages = self
+        self.beta = self  # a geração chama client.beta.messages (reserva no Opus 5)
 
     def create(self, **kwargs):
         self.calls.append(kwargs)
@@ -164,13 +165,20 @@ def ok_payload(n: int = 4) -> dict:
     }
 
 
-def enqueue_topic(db: Session, user: str, deck: str, topic: str = "Revolução Gloriosa") -> str:
+def enqueue_topic(
+    db: Session,
+    user: str,
+    deck: str,
+    topic: str = "Revolução Gloriosa",
+    level: str = "intermediario",
+) -> str:
     job = generation.enqueue(
         db,
         user,
         source_type="topic",
         target_deck_id=deck,
         topic=topic,
+        level=level,
         requested_count=4,
         now=NOW,
     )
@@ -219,6 +227,31 @@ def test_the_call_carries_the_cacheable_prefix_and_medium_effort(
     # cards.
     assert call["output_config"]["effort"] == "medium"
     assert call["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_a_refusal_is_retried_on_opus_5_inside_the_same_call(db: Session, user: str, deck: str):
+    """O Opus 5.5 tem um classificador de biologia que o Opus 5 não tem: um
+    falso positivo em farmacologia não pode virar geração recusada."""
+    enqueue_topic(db, user, deck)
+    client = FakeClient(_Response(parsed=ok_payload()))
+    runner.run_one(db, client)
+
+    call = client.calls[0]
+    assert call["model"] == "claude-opus-5-5"
+    assert call["fallbacks"] == [{"model": "claude-opus-5"}]
+    assert model_api.FALLBACK_BETA in call["betas"]
+
+
+def test_the_advanced_level_gets_its_own_prompt(db: Session, user: str, deck: str):
+    client = FakeClient(_Response(parsed=ok_payload()))
+    enqueue_topic(db, user, deck, level="avancado")
+    runner.run_one(db, client)
+
+    assert client.calls[0]["system"][0]["text"] == model_api.ADVANCED_SYSTEM_PROMPT
+    assert model_api.system_prompt_for("basico") == model_api.SYSTEM_PROMPT
+    assert model_api.system_prompt_for("intermediario") == model_api.SYSTEM_PROMPT
+    # The cacheable prefix still carries nothing that varies per request.
+    assert "Nível" not in model_api.ADVANCED_SYSTEM_PROMPT
 
 
 def test_an_empty_queue_is_not_an_error(db: Session):
