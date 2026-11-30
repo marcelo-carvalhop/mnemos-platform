@@ -1743,8 +1743,8 @@ details p {
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--mn-again);
-  background: var(--mn-again-bg);
+  color: #a2432a;
+  background: #fcf3ef;
   border-radius: 999px;
   padding: 5px 12px;
 }
@@ -1761,15 +1761,15 @@ details p {
   box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--mn-surface);
-  color: var(--mn-text);
+  background: var(--raised);
+  color: var(--ink);
   font: inherit;
   font-size: 16px;
 }
 .notify input:focus {
   outline: none;
-  border-color: var(--mn-accent);
-  box-shadow: 0 0 0 3px var(--mn-accent-soft);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(15, 28, 61, 0.1);
 }
 .notify .pill {
   flex: 0 0 auto;
@@ -1780,5 +1780,12 @@ details p {
   font-size: 15px;
 }
 .terminal-problem {
-  color: var(--mn-again);
+  color: #a2432a;
+}
+/* A landing é sempre clara: o campo e o selo não seguem o modo escuro. */
+@media (max-width: 480px) {
+  .notify .pill {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
 }
