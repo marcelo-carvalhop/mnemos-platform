@@ -330,13 +330,14 @@ def test_the_window_slides():
 # --- the request itself -----------------------------------------------------------
 
 
-def test_the_request_uses_low_effort_and_server_side_fallback():
+def test_the_request_uses_haiku_at_low_effort_without_fallbacks():
     request = chat_model.build_request(
         [{"role": "user", "content": "oi"}], chat_model.ChatContext(kind="home")
     )
+    assert request["model"] == "claude-haiku-5-5"
     assert request["output_config"] == {"effort": "low"}
-    assert request["fallbacks"] == "default"
-    assert chat_model.FALLBACK_BETA in request["betas"]
+    # Haiku 5.5 has no server-side fallback: a list of models would be a 400.
+    assert "fallbacks" not in request and "betas" not in request
     # The stable prompt comes first so a later cache breakpoint has a prefix.
     assert request["system"][0]["text"] == chat_model.SYSTEM_PROMPT
 
@@ -346,3 +347,19 @@ def test_a_client_sending_the_answer_early_is_not_trusted():
         chat_model.ChatContext(kind="card", question=QUESTION, answer=ANSWER, revealed=False)
     )
     assert ANSWER not in prompt
+
+
+def test_each_answer_records_what_it_spent(client, headers, fake):
+    """O custo real de um crédito de chat: os tokens de cada resposta ficam
+    guardados, ligados à linha do extrato."""
+    from sqlalchemy import select
+
+    from app.models import ChatUsage
+
+    fake.messages.response = text_response("Mitose é a divisão da célula.")
+    assert client.post("/v1/chat", json=ask(kind="home"), headers=headers).status_code == 200
+    with SessionLocal() as session:
+        row = session.execute(
+            select(ChatUsage).order_by(ChatUsage.created_at.desc()).limit(1)
+        ).scalar_one()
+        assert (row.tokens_in, row.tokens_out, row.model) == (10, 5, "claude-haiku-5-5")

@@ -268,7 +268,7 @@ def overview(session: Session, days: int, now: datetime | None = None) -> Overvi
         session.execute(
             select(
                 func.coalesce(
-                    func.sum(func.ceil(GenerationJob.pages_read / float(credits.PAGES_PER_CREDIT))),
+                    func.sum(GenerationJob.pages_read * credits.CREDITS_PER_PAGE),
                     0,
                 )
             ).where(*month_jobs, GenerationJob.status == "ready", GenerationJob.pages_read > 0)

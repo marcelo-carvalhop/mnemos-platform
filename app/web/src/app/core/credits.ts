@@ -48,7 +48,7 @@ export interface Wallet {
   total_left: number;
   renews_on: string;
   plan_until: string | null;
-  costs: { per_card: number; pages_per_credit: number; per_question: number };
+  costs: { per_card: number; per_page: number; per_question: number };
   packs: CreditPack[];
   plan_price_cents: number;
   pix: boolean;
@@ -178,15 +178,18 @@ export function brl(cents: number): string {
  * O saldo que precisa haver para gerar: só a leitura do PDF ou da foto, que
  * é a parte cara. Os cards que passarem do saldo saem de graça.
  */
+/** Créditos por página de PDF ou foto lida (o mesmo do servidor). */
+export const CREDITS_PER_PAGE = 2;
+
 export function requiredToGenerate(source: string, ranges?: number[][] | null): number {
-  if (source === 'photo') return 1;
+  if (source === 'photo') return CREDITS_PER_PAGE;
   if (source !== 'pdf') return 0;
   const pages = (ranges ?? []).reduce((sum, [a, b]) => sum + Math.max(0, b - a + 1), 0);
-  return Math.min(pages || 100, 100); // 1 crédito por página
+  return Math.min(pages || 100, 100) * CREDITS_PER_PAGE;
 }
 
 export function generationEstimate(source: string, cards: number): number {
-  if (source === 'pdf') return cards + 100; // até 100 páginas, 1 crédito cada
-  if (source === 'photo') return cards + 1;
+  if (source === 'pdf') return cards + 100 * CREDITS_PER_PAGE; // até 100 páginas
+  if (source === 'photo') return cards + CREDITS_PER_PAGE;
   return cards;
 }

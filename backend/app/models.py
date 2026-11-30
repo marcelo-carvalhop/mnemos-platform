@@ -604,6 +604,25 @@ class TerminalPairing(Base):
     takeover_allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
+class ChatUsage(Base):
+    """Os tokens de cada resposta do chat, para saber quanto custa um crédito
+    de chat de verdade. O id é o mesmo ``ref`` da linha do extrato."""
+
+    __tablename__ = "chat_usage"
+
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), nullable=False)
+    model: Mapped[str] = mapped_column(String(60), nullable=False)
+    tokens_in: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    refused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (Index("ix_chat_usage_created", "created_at"),)
+
+
 class AiCreditEntry(Base):
     """Uma linha do extrato da carteira de IA (app/credits/service.py).
 

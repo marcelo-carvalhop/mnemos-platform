@@ -18,7 +18,7 @@ router = APIRouter(prefix="/v1/credits", tags=["credits"])
 
 class CreditCosts(BaseModel):
     per_card: int = 1
-    pages_per_credit: int = service.PAGES_PER_CREDIT
+    per_page: int = service.CREDITS_PER_PAGE
     per_question: int = service.CHAT_COST
 
 

@@ -18,17 +18,17 @@ import anthropic
 
 logger = logging.getLogger(__name__)
 
-MODEL = "claude-opus-5-5"
+# Explaining a card is light work, and every question costs the same credit:
+# Haiku 5.5 answers it for a fraction of what Opus would cost (each credit has
+# to stay below what the plan pays for it). It has no server-side fallback, so
+# a refusal comes back as the refusal reply below.
+MODEL = "claude-haiku-5-5"
 
-# A chat answer is a few short paragraphs, and Opus 5.5 cannot switch thinking
-# off: `low` effort keeps the thinking short, and the ceiling leaves room for
-# both it and the answer without letting a runaway reply cost much.
+# A chat answer is a few short paragraphs: `low` effort keeps the thinking
+# short, and the ceiling leaves room for both it and the answer without
+# letting a runaway reply cost much.
 EFFORT = "low"
 MAX_TOKENS = 2048
-
-# A refusal on the requested model is re-run server-side on the model the API
-# picks for that refusal category, inside the same call.
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 TIMEOUT_SECONDS = 60.0
 
@@ -89,6 +89,12 @@ class ChatReply:
     text: str
     truncated: bool = False
     refused: bool = False
+    # O que a resposta gastou, para medir o custo de cada crédito do chat.
+    model: str = MODEL
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 class ChatUnavailable(Exception):
@@ -129,8 +135,6 @@ def build_request(messages: list[dict], context: ChatContext) -> dict:
     return {
         "model": MODEL,
         "max_tokens": MAX_TOKENS,
-        "betas": [FALLBACK_BETA],
-        "fallbacks": "default",
         "thinking": {"type": "adaptive"},
         "output_config": {"effort": EFFORT},
         # The stable prompt first, the per-request context after it.
@@ -150,7 +154,7 @@ def client_for(api_key: str) -> anthropic.Anthropic:
 
 def reply(client: anthropic.Anthropic, messages: list[dict], context: ChatContext) -> ChatReply:
     try:
-        response = client.beta.messages.create(**build_request(messages, context))
+        response = client.messages.create(**build_request(messages, context))
     except anthropic.APIStatusError as exc:
         # The status and request id are enough to trace it; the message body
         # is not logged in case it echoes request content.
@@ -174,9 +178,16 @@ def parse(response: object) -> ChatReply:
         getattr(usage, "output_tokens", None),
     )
 
+    spent = {
+        "model": str(getattr(response, "model", None) or MODEL),
+        "tokens_in": getattr(usage, "input_tokens", 0) or 0,
+        "tokens_out": getattr(usage, "output_tokens", 0) or 0,
+        "cache_read_tokens": getattr(usage, "cache_read_input_tokens", 0) or 0,
+        "cache_write_tokens": getattr(usage, "cache_creation_input_tokens", 0) or 0,
+    }
     stop_reason = getattr(response, "stop_reason", None)
     if stop_reason == "refusal":
-        return ChatReply(text=REFUSAL_REPLY, refused=True)
+        return ChatReply(text=REFUSAL_REPLY, refused=True, **spent)
 
     text = "\n\n".join(
         block.text.strip()
@@ -185,4 +196,4 @@ def parse(response: object) -> ChatReply:
     )
     if not text:
         raise ChatUnavailable(f"no text in response (stop_reason={stop_reason})")
-    return ChatReply(text=text, truncated=stop_reason == "max_tokens")
+    return ChatReply(text=text, truncated=stop_reason == "max_tokens", **spent)

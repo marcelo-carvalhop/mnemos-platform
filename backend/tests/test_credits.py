@@ -80,7 +80,7 @@ def test_a_new_month_starts_with_the_plan_credits():
         credits.PLAN_MONTHLY,
         0,
     )
-    assert body["costs"] == {"per_card": 1, "pages_per_credit": 1, "per_question": 1}
+    assert body["costs"] == {"per_card": 1, "per_page": 2, "per_question": 1}
     assert {p["product"] for p in body["packs"]} == {"pack_200", "pack_500"}
 
 
@@ -118,13 +118,16 @@ def test_a_failed_generation_costs_nothing():
             now=NOW,
         )
         session.commit()
-        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 20 - 100
+        assert (
+            credits.wallet(session, user_id, NOW).plan_left
+            == credits.PLAN_MONTHLY - 20 - 100 * credits.CREDITS_PER_PAGE
+        )
         generation.fail(session, job.id, "material_insufficient", now=NOW)
         session.commit()
         assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY
 
 
-def test_pdf_pages_cost_one_credit_each():
+def test_pdf_pages_cost_two_credits_each():
     user_id, _ = member()
     with SessionLocal() as session:
         job = generation.enqueue(
@@ -139,7 +142,7 @@ def test_pdf_pages_cost_one_credit_each():
         generation.note_pages(session, job.id, 23)
         generation.complete(session, job.id, cards(12), now=NOW)
         session.commit()
-        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 12 - 23
+        assert credits.wallet(session, user_id, NOW).plan_left == credits.PLAN_MONTHLY - 12 - 23 * 2
 
 
 def test_spends_the_plan_first_then_bought_credits_and_pauses_when_empty():

@@ -5,7 +5,7 @@ Regras, numa linguagem que cabe na tela da carteira:
 * O plano com IA dá ``PLAN_MONTHLY`` créditos por mês. Renovam no dia 1º
   (horário de Brasília) e o que sobra não acumula.
 * Créditos comprados não expiram. O gasto sai primeiro do plano, depois deles.
-* 1 crédito por card gerado; +1 por página (``PAGES_PER_CREDIT``) de PDF ou
+* 1 crédito por card gerado; +2 por página (``CREDITS_PER_PAGE``) de PDF ou
   foto lidas; 1 por pergunta no chat. Uma geração que falha não custa nada.
 
 Cada uso é uma linha no extrato (``AiCreditEntry``). Uma geração *reserva* o
@@ -20,7 +20,6 @@ rodar.
 
 from __future__ import annotations
 
-import math
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -42,7 +41,8 @@ IA = "ia"
 ESSENTIAL = "essencial"
 FREE = "gratis"
 ALLOWANCE = {IA: PLAN_MONTHLY, ESSENTIAL: ESSENTIAL_MONTHLY, FREE: FREE_MONTHLY}
-PAGES_PER_CREDIT = 1
+# Ler é a parte cara: cada página de PDF ou foto custa mais que um card.
+CREDITS_PER_PAGE = 2
 CHAT_COST = 1
 # A reserva de uma geração de PDF cobre a leitura do máximo de páginas (100).
 PDF_HOLD_PAGES = 100
@@ -115,7 +115,7 @@ def has_ai_plan(session: Session, user_id: str, at: datetime | None = None) -> b
 
 
 def generation_cost(cards: int, pages: int = 0) -> int:
-    return max(0, cards) + (math.ceil(pages / PAGES_PER_CREDIT) if pages > 0 else 0)
+    return max(0, cards) + max(0, pages) * CREDITS_PER_PAGE
 
 
 def _hold_pages(source_type: str, page_ranges: list | None = None) -> int:

@@ -28,6 +28,7 @@ from app.models import (
     AiCreditEntry,
     Card,
     CardFlags,
+    ChatUsage,
     Deck,
     Device,
     GenerationJob,
@@ -63,6 +64,7 @@ _OWNED = (
     UserSyncState,
     RefreshToken,
     AiCreditEntry,
+    ChatUsage,
     PaymentCheckout,
     AdminSession,
 )
@@ -84,9 +86,7 @@ def export(session: Session, user_id: str, *, now: datetime | None = None) -> di
                 for column in model.__table__.columns
                 if column.name != "user_id"
             }
-            for row in session.execute(
-                select(model).where(model.user_id == user_id)
-            ).scalars()
+            for row in session.execute(select(model).where(model.user_id == user_id)).scalars()
         ]
 
     return {

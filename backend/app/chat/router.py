@@ -17,6 +17,7 @@ own code in `detail`:
 from __future__ import annotations
 
 import secrets
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
@@ -27,7 +28,7 @@ from app.chat import model as chat_model
 from app.config import get_settings
 from app.credits import service as credits
 from app.deps import CurrentUser, DbSession
-from app.models import User
+from app.models import ChatUsage, User
 
 router = APIRouter(prefix="/v1/chat", tags=["chat"])
 
@@ -163,6 +164,19 @@ def chat(body: ChatRequest, user_id: CurrentUser, session: DbSession) -> ChatRes
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "chat_model_unavailable") from exc
 
     credits.settle(session, user_id, ref, credits.CHAT_COST)
+    session.add(
+        ChatUsage(
+            id=ref,
+            user_id=user_id,
+            model=result.model[:60],
+            tokens_in=result.tokens_in,
+            tokens_out=result.tokens_out,
+            cache_read_tokens=result.cache_read_tokens,
+            cache_write_tokens=result.cache_write_tokens,
+            refused=result.refused,
+            created_at=datetime.now(UTC),
+        )
+    )
     session.commit()
     return ChatResponse(reply=result.text, truncated=result.truncated, refused=result.refused)
 
