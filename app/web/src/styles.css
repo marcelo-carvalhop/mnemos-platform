@@ -539,8 +539,8 @@ button {
 }
 
 /* O botão do Google vem num iframe: com a página no escuro, o navegador pinta
- * o fundo dele de branco (um retângulo em volta da pílula). "normal" deixa o
- * iframe transparente. */
+ * o fundo dele de branco (um retângulo em volta da pílula). Só "light" deixa o
+ * iframe transparente ("normal" e "dark" ficam brancos). */
 .google-slot iframe {
-  color-scheme: normal;
+  color-scheme: light;
 }

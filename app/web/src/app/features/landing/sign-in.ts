@@ -365,7 +365,8 @@ export class SignIn {
       });
       slot.replaceChildren();
       google.accounts.id.renderButton(slot, {
-        theme: 'outline',
+        // No escuro, o botão escuro do Google; no claro, o de contorno.
+        theme: document.documentElement.dataset['tone'] === 'dark' ? 'filled_black' : 'outline',
         size: 'large',
         shape: 'pill',
         text: 'continue_with',
