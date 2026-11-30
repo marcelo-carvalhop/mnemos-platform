@@ -14,6 +14,7 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./payments').then((m) => m.AdminPayments),
       },
       { path: 'convites', loadComponent: () => import('./invites').then((m) => m.AdminInvites) },
+      { path: 'cupons', loadComponent: () => import('./coupons').then((m) => m.AdminCoupons) },
       { path: 'registro', loadComponent: () => import('./audit').then((m) => m.AdminAudit) },
     ],
   },

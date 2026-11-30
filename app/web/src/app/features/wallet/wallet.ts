@@ -193,18 +193,6 @@ import { PlanPicker, takeReturnPath } from '../paywall/plan-picker';
       }
 
       <section class="block">
-        <h2>Quanto custa cada coisa</h2>
-        <ul class="costs">
-          <li><span>Cada card que a IA escreve</span><b>1 crédito</b></li>
-          <li><span>Ler um PDF ou foto</span><b>+2 por página</b></li>
-          <li><span>Cada pergunta no chat da IA</span><b>1 crédito</b></li>
-          <li><span>A conversa antes de gerar, sobre o PDF ou foto</span><b>grátis</b></li>
-          <li><span>Uma geração que falha</span><b>não cobra</b></li>
-        </ul>
-        <p class="note">Exemplo: 12 cards sobre um assunto usam 12 créditos.</p>
-      </section>
-
-      <section class="block">
         <h2>Extrato</h2>
         @if (w.history.length === 0) {
           <p class="note">Nada por aqui ainda. Quando a IA trabalhar para você, aparece aqui.</p>

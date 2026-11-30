@@ -10,7 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { ApiError, Offline } from '../../core/api';
-import { Credits, brl, type PixCharge, type Product } from '../../core/credits';
+import {
+  Credits,
+  brl,
+  couponProblem,
+  type CouponOffer,
+  type PixCharge,
+  type Product,
+} from '../../core/credits';
 
 export type PickerReason = 'ai' | 'credits' | 'decks' | 'wallet';
 /** Planos (para quem quer assinar ou subir) ou pacotes (para quem já assina). */
@@ -26,6 +33,8 @@ interface Option {
   name: string;
   desc: string;
   price: string;
+  /** O preço cheio, riscado, quando um cupom vale. */
+  was: string;
   per: string;
   badge: string;
   plan: boolean;
@@ -141,12 +150,58 @@ interface Option {
               <span class="desc">{{ o.desc }}</span>
             </span>
             <span class="cost">
+              @if (o.was) {
+                <s class="was">{{ o.was }}</s>
+              }
               <span class="price">{{ o.price }}</span>
               <span class="per">{{ o.per }}</span>
             </span>
           </button>
         }
       </div>
+
+      @if (mode() === 'plans') {
+        <div class="coupon">
+          @if (w.coupon; as mine) {
+            <p class="coupon-on">
+              Preço do cupom <b>{{ mine.code }}</b> até {{ day(mine.until) }}.
+            </p>
+          } @else if (coupon(); as c) {
+            <p class="coupon-on">
+              <span
+                >Cupom <b>{{ c.code }}</b> aplicado. {{ couponNote() }}</span
+              >
+              <button type="button" class="link" (click)="removeCoupon()">Remover</button>
+            </p>
+          } @else if (couponOpen()) {
+            <form class="coupon-form" (submit)="applyCoupon($event)">
+              <input
+                id="coupon-code"
+                name="coupon"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="Código do cupom"
+                aria-label="Código do cupom"
+                [value]="couponInput()"
+                (input)="typeCoupon($event)"
+              />
+              <button
+                type="submit"
+                class="apply"
+                [disabled]="couponBusy() || !couponInput().trim()"
+              >
+                {{ couponBusy() ? 'Conferindo…' : 'Aplicar' }}
+              </button>
+            </form>
+            @if (couponError(); as ce) {
+              <p class="problem" role="alert">{{ ce }}</p>
+            }
+          } @else {
+            <button type="button" class="link" (click)="couponOpen.set(true)">Tem um cupom?</button>
+          }
+        </div>
+      }
 
       @if (w.pix) {
         <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
@@ -222,6 +277,12 @@ export class PlanPicker {
   protected readonly cpf = signal('');
   protected readonly pix = signal<PixCharge | null>(null);
   protected readonly copied = signal(false);
+  /** O cupom aplicado nesta compra (digitado, ou a promoção do site). */
+  protected readonly coupon = signal<CouponOffer | null>(null);
+  protected readonly couponOpen = signal(false);
+  protected readonly couponInput = signal('');
+  protected readonly couponBusy = signal(false);
+  protected readonly couponError = signal<string | null>(null);
   /** null: ainda não perguntou ao servidor se nome e CPF estão guardados. */
   private profileReady: boolean | null = null;
   private poll: ReturnType<typeof setInterval> | null = null;
@@ -230,28 +291,34 @@ export class PlanPicker {
     const w = this.wallet();
     if (!w) return [];
     const rank = { gratis: 0, essencial: 1, ia: 2 } as const;
-    const gens = (credits: number) => Math.floor(credits / 8);
+    const promo = this.coupon();
     const plans: Option[] = w.plans
       .filter((p) => this.mode() === 'plans' && rank[p.tier] > rank[w.tier])
-      .map((p) => ({
-        id: p.tier,
-        name: p.label,
-        desc:
-          p.tier === 'ia'
-            ? `${p.monthly_credits} créditos por mês (cerca de ${gens(p.monthly_credits)} gerações de 8 cards), chat para tirar dúvidas e baralhos sem limite`
-            : `Baralhos sem limite e ${p.monthly_credits} créditos por mês (cerca de ${gens(p.monthly_credits)} gerações de 8 cards)`,
-        price: brl(p.price_cents),
-        per: 'por mês',
-        badge:
-          p.tier === 'ia'
-            ? '10× a IA do Essencial'
-            : this.reason() === 'decks'
-              ? 'Mais em conta'
-              : '',
-        plan: true,
-        subscription: p.subscription,
-        oneMonth: p.one_month,
-      }));
+      .map((p) => {
+        const off =
+          p.your_price_cents ?? promo?.plans.find((x) => x.tier === p.tier)?.price_cents ?? null;
+        const cents = off !== null && off < p.price_cents ? off : p.price_cents;
+        return {
+          id: p.tier,
+          name: p.label,
+          desc:
+            p.tier === 'ia'
+              ? `${p.monthly_credits.toLocaleString('pt-BR')} créditos de IA por mês, chat para tirar dúvidas e baralhos sem limite`
+              : `Baralhos sem limite e ${p.monthly_credits} créditos de IA por mês`,
+          price: brl(cents),
+          was: cents < p.price_cents ? brl(p.price_cents) : '',
+          per: 'por mês',
+          badge:
+            p.tier === 'ia'
+              ? '10× a IA do Essencial'
+              : this.reason() === 'decks'
+                ? 'Mais em conta'
+                : '',
+          plan: true,
+          subscription: p.subscription,
+          oneMonth: p.one_month,
+        };
+      });
     // Pacotes só para quem já assina (o servidor também recusa para o
     // grátis), e nunca misturados com os planos.
     const packs = this.mode() === 'packs' && w.tier !== 'gratis' ? w.packs : [];
@@ -260,8 +327,9 @@ export class PlanPicker {
       ...packs.map((pack) => ({
         id: pack.product,
         name: `+${pack.credits} créditos`,
-        desc: `Sem mensalidade. Não expiram. Cerca de ${gens(pack.credits)} gerações de 8 cards.`,
+        desc: 'Sem mensalidade. Não expiram.',
         price: brl(pack.price_cents),
+        was: '',
         per: 'uma vez',
         badge: '',
         plan: false,
@@ -289,6 +357,14 @@ export class PlanPicker {
     const what = o.plan && this.usePix() ? `${o.name} · 1 mês` : o.name;
     return `${what} · ${o.price} · ${this.usePix() ? 'Pix' : 'Cartão'}`;
   });
+  /** "R$ 29,90/mês por 6 meses, depois R$ 39,90." para o plano marcado. */
+  protected readonly couponNote = computed(() => {
+    const c = this.coupon();
+    const plan = c?.plans.find((x) => x.tier === this.selected());
+    if (!c || !plan) return c ? `Preço promocional por ${c.months} meses.` : '';
+    const months = c.months === 1 ? '1 mês' : `${c.months} meses`;
+    return `${brl(plan.price_cents)}/mês por ${months}, depois ${brl(plan.list_price_cents)}.`;
+  });
   protected readonly doneTitle = computed(() => {
     const o = this.current();
     if (!o) return 'Pagamento confirmado';
@@ -306,6 +382,10 @@ export class PlanPicker {
   constructor() {
     void this.credits.refresh();
     this.destroyRef.onDestroy(() => this.stopPolling());
+    // A promoção do site já vem aplicada: ninguém precisa redigitar o código.
+    void this.credits.promo().then((promo) => {
+      if (promo && this.mode() === 'plans' && !this.coupon()) this.coupon.set(promo);
+    });
     // Já vem uma opção marcada: a que a pessoa escolheu antes, ou a que
     // resolve o que ela quis agora (mais baralhos → Essencial; IA → Com IA).
     effect(() => {
@@ -388,6 +468,42 @@ export class PlanPicker {
     }
   }
 
+  protected typeCoupon(event: Event): void {
+    this.couponInput.set((event.target as HTMLInputElement).value.toUpperCase());
+    this.couponError.set(null);
+  }
+
+  protected async applyCoupon(event: Event): Promise<void> {
+    event.preventDefault();
+    const code = this.couponInput().trim();
+    if (!code || this.couponBusy()) return;
+    this.couponBusy.set(true);
+    this.couponError.set(null);
+    try {
+      this.coupon.set(await this.credits.checkCoupon(code));
+      this.couponOpen.set(false);
+    } catch (e) {
+      this.couponError.set(
+        e instanceof Offline
+          ? 'Sem conexão com o servidor. Tente de novo.'
+          : couponProblem(e instanceof ApiError ? e.detail : null),
+      );
+    } finally {
+      this.couponBusy.set(false);
+    }
+  }
+
+  protected removeCoupon(): void {
+    this.coupon.set(null);
+    this.couponInput.set('');
+    this.couponOpen.set(true);
+  }
+
+  /** "07/12". */
+  protected day(iso: string): string {
+    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  }
+
   protected backToChoose(): void {
     this.stopPolling();
     this.pix.set(null);
@@ -405,15 +521,17 @@ export class PlanPicker {
   private async charge(): Promise<void> {
     const o = this.current();
     if (!o) return;
+    // O código só vai com os planos; quem já tem o preço do cupom não precisa.
+    const code = o.plan && !this.wallet()?.coupon ? (this.coupon()?.code ?? null) : null;
     if (this.usePix()) {
-      const charge = await this.credits.startPix(o.plan ? o.oneMonth : o.subscription);
+      const charge = await this.credits.startPix(o.plan ? o.oneMonth : o.subscription, code);
       this.pix.set(charge);
       this.busy.set(false);
       this.step.set('pix');
       this.watch(charge.id);
       return;
     }
-    const { link } = await this.credits.checkout(o.subscription);
+    const { link } = await this.credits.checkout(o.subscription, code);
     try {
       sessionStorage.setItem(RETURN_KEY, location.pathname);
     } catch {
@@ -446,6 +564,13 @@ export class PlanPicker {
 
   private fail(e: unknown): void {
     this.busy.set(false);
+    if (e instanceof ApiError && e.detail?.startsWith('coupon_')) {
+      // O cupom deixou de valer entre aplicar e pagar (expirou, esgotou).
+      this.coupon.set(null);
+      this.step.set('choose');
+      this.problem.set(couponProblem(e.detail));
+      return;
+    }
     this.problem.set(
       e instanceof Offline
         ? 'Sem conexão com o servidor. Tente de novo.'

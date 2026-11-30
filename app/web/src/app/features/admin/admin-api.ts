@@ -126,6 +126,36 @@ export interface PaymentsPage {
     active: boolean;
   }[];
 }
+export interface CouponSummary {
+  coupon: string;
+  description: string;
+  essencial_cents: number | null;
+  ia_cents: number | null;
+  essencial_list_cents: number;
+  ia_list_cents: number;
+  redeem_until: string;
+  months: number;
+  max_redemptions: number | null;
+  used: number;
+  featured: boolean;
+  active: boolean;
+  expired: boolean;
+  created_at: string;
+}
+
+export interface CouponCreate {
+  coupon: string;
+  description: string;
+  essencial_cents: number | null;
+  ia_cents: number | null;
+  /** "2026-12-07": último dia em que o código pode ser usado. */
+  redeem_until: string;
+  months: number;
+  max_redemptions: number | null;
+  featured: boolean;
+  code: string;
+}
+
 export interface InvitePerson {
   id: string;
   email: string;
@@ -161,6 +191,10 @@ export function adminProblem(error: unknown): string {
     if (detail === 'code_locked')
       return 'Muitos códigos errados. Espere 10 minutos antes de tentar de novo.';
     if (detail === 'email_mismatch') return 'O e-mail digitado não é o desta conta.';
+    if (detail === 'coupon_exists') return 'Já existe um cupom com esse código.';
+    if (detail === 'coupon_code_invalid')
+      return 'O código do cupom usa só letras, números, - e _ (de 3 a 40).';
+    if (detail === 'coupon_without_prices') return 'Dê o preço de pelo menos um plano.';
     if (error.status === 0) return 'Sem conexão com o servidor.';
     if (error.status === 422) return 'Confira os campos.';
   }
@@ -270,6 +304,19 @@ export class AdminApi {
   }
   invitePeople(id: string) {
     return this.call<{ people: InvitePerson[] }>('GET', `/invites/${id || 'none'}/people`);
+  }
+  coupons() {
+    return this.call<{ coupons: CouponSummary[] }>('GET', '/coupons');
+  }
+  createCoupon(body: CouponCreate) {
+    return this.call<{ coupons: CouponSummary[] }>('POST', '/coupons', body);
+  }
+  updateCoupon(coupon: string, body: { active?: boolean; featured?: boolean; code: string }) {
+    return this.call<{ coupons: CouponSummary[] }>(
+      'POST',
+      `/coupons/${encodeURIComponent(coupon)}`,
+      body,
+    );
   }
   audit(type: string) {
     return this.call<{ lines: AuditLine[]; counts: Record<string, number>; denied_24h: number }>(

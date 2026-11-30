@@ -78,7 +78,7 @@ def test_essential_has_50_a_month_and_no_deck_limit():
         None,
     )
     assert [p["tier"] for p in wallet["plans"]] == ["essencial", "ia"]
-    assert wallet["plans"][0]["price_cents"] == 990
+    assert wallet["plans"][0]["price_cents"] == 1990  # cheio; o cupom dá 9,90
 
 
 def test_courtesy_is_the_ai_plan_until_it_ends():

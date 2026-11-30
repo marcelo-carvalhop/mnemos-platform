@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException, Request, status
@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.deps import CurrentUser, DbSession
 from app.models import User
-from app.payments import service
+from app.payments import coupons, service
 
 router = APIRouter(prefix="/v1/payments", tags=["payments"])
 log = logging.getLogger("app.payments")
@@ -19,6 +19,7 @@ log = logging.getLogger("app.payments")
 
 class CheckoutRequest(BaseModel):
     product: Literal["plan", "plan_month", "essential", "essential_month", "pack_200", "pack_500"]
+    coupon: str | None = Field(default=None, max_length=40)
 
 
 class ProfileBody(BaseModel):
@@ -34,6 +35,36 @@ class ProfileResponse(BaseModel):
 
 class PixRequest(BaseModel):
     product: Literal["plan_month", "essential_month", "pack_200", "pack_500"]
+    coupon: str | None = Field(default=None, max_length=40)
+
+
+class CouponPlan(BaseModel):
+    tier: str  # "essencial" | "ia"
+    label: str
+    list_price_cents: int
+    price_cents: int
+
+
+class CouponResponse(BaseModel):
+    code: str
+    description: str
+    months: int
+    redeem_until: datetime
+    plans: list[CouponPlan]
+
+
+def _coupon_response(coupon) -> CouponResponse:
+    return CouponResponse(
+        code=coupon.code,
+        description=coupon.description,
+        months=coupon.months,
+        redeem_until=coupon.redeem_until,
+        plans=[CouponPlan(**plan) for plan in coupons.plan_prices(coupon)],
+    )
+
+
+def _coupon_refused(exc: coupons.CouponError) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, exc.reason)
 
 
 class PixResponse(BaseModel):
@@ -71,7 +102,9 @@ def start_checkout(
     body: CheckoutRequest, user_id: CurrentUser, session: DbSession
 ) -> CheckoutResponse:
     try:
-        row = service.start_checkout(session, user_id, body.product)
+        row = service.start_checkout(session, user_id, body.product, coupon=body.coupon)
+    except coupons.CouponError as exc:
+        raise _coupon_refused(exc) from exc
     except service.PlanRequiredForPacks as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "plan_required_for_packs") from exc
     except service.PaymentsUnavailable as exc:
@@ -79,6 +112,31 @@ def start_checkout(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payments_unavailable") from exc
     session.commit()
     return CheckoutResponse(id=row.id, link=row.link or "")
+
+
+@router.get(
+    "/coupon/{code}",
+    operation_id="checkCoupon",
+    response_model=CouponResponse,
+    summary="Whether a coupon code can be used now, and the prices it gives",
+)
+def check_coupon(code: str, user_id: CurrentUser, session: DbSession) -> CouponResponse:
+    try:
+        coupon = coupons.usable(session, code, datetime.now(UTC))
+    except coupons.CouponError as exc:
+        raise _coupon_refused(exc) from exc
+    return _coupon_response(coupon)
+
+
+@router.get(
+    "/promo",
+    operation_id="getPromo",
+    response_model=CouponResponse | None,
+    summary="The promotion shown on the site, if one is running (no sign-in)",
+)
+def get_promo(session: DbSession) -> CouponResponse | None:
+    coupon = coupons.featured(session, datetime.now(UTC))
+    return _coupon_response(coupon) if coupon is not None else None
 
 
 @router.get(
@@ -120,7 +178,9 @@ def save_profile(body: ProfileBody, user_id: CurrentUser, session: DbSession) ->
 )
 def start_pix(body: PixRequest, user_id: CurrentUser, session: DbSession) -> PixResponse:
     try:
-        charge = service.start_pix(session, user_id, body.product)
+        charge = service.start_pix(session, user_id, body.product, coupon=body.coupon)
+    except coupons.CouponError as exc:
+        raise _coupon_refused(exc) from exc
     except service.ProfileRequired as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "profile_required") from exc
     except service.PlanRequiredForPacks as exc:

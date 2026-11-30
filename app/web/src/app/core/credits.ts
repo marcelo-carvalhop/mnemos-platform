@@ -26,6 +26,22 @@ export interface PlanOffer {
   monthly_credits: number;
   subscription: Product;
   one_month: Product;
+  /** O preço para esta conta enquanto um cupom que ela usou vale. */
+  your_price_cents?: number | null;
+}
+
+/** Um cupom e o preço de cada plano com ele (o site e a tela de compra). */
+export interface CouponOffer {
+  code: string;
+  description: string;
+  months: number;
+  redeem_until: string;
+  plans: {
+    tier: 'essencial' | 'ia';
+    label: string;
+    list_price_cents: number;
+    price_cents: number;
+  }[];
 }
 
 export interface Wallet {
@@ -53,6 +69,8 @@ export interface Wallet {
   plan_price_cents: number;
   pix: boolean;
   history: CreditLine[];
+  /** O cupom que esta conta usou, enquanto o preço dele vale. */
+  coupon?: { code: string; until: string } | null;
 }
 
 export interface PaymentProfile {
@@ -99,11 +117,12 @@ export class Credits {
   }
 
   /** Cria o pagamento no Asaas e devolve o link da página dele. */
-  async checkout(product: Product): Promise<{ id: string; link: string }> {
+  async checkout(product: Product, coupon?: string | null): Promise<{ id: string; link: string }> {
     try {
       return await firstValueFrom(
         this.http.post<{ id: string; link: string }>(`${this.baseUrl}/v1/payments/checkout`, {
           product,
+          coupon: coupon || null,
         }),
       );
     } catch (e) {
@@ -149,13 +168,40 @@ export class Credits {
   }
 
   /** Cria a cobrança Pix e devolve o QR para mostrar aqui mesmo. */
-  async startPix(product: Product): Promise<PixCharge> {
+  async startPix(product: Product, coupon?: string | null): Promise<PixCharge> {
     try {
       return await firstValueFrom(
-        this.http.post<PixCharge>(`${this.baseUrl}/v1/payments/pix`, { product }),
+        this.http.post<PixCharge>(`${this.baseUrl}/v1/payments/pix`, {
+          product,
+          coupon: coupon || null,
+        }),
       );
     } catch (e) {
       throw toFailure(e);
+    }
+  }
+
+  /** Confere um código: devolve os preços com ele, ou falha com o motivo. */
+  async checkCoupon(code: string): Promise<CouponOffer> {
+    try {
+      return await firstValueFrom(
+        this.http.get<CouponOffer>(
+          `${this.baseUrl}/v1/payments/coupon/${encodeURIComponent(code.trim())}`,
+        ),
+      );
+    } catch (e) {
+      throw toFailure(e);
+    }
+  }
+
+  /** A promoção em destaque no site, se houver (não precisa de conta). */
+  async promo(): Promise<CouponOffer | null> {
+    try {
+      return await firstValueFrom(
+        this.http.get<CouponOffer | null>(`${this.baseUrl}/v1/payments/promo`),
+      );
+    } catch {
+      return null;
     }
   }
 
@@ -168,12 +214,25 @@ export class Credits {
   }
 }
 
+/** Por que um cupom não serviu, em palavras da pessoa. */
+export function couponProblem(reason: string | null | undefined): string {
+  switch (reason) {
+    case 'coupon_expired':
+      return 'Este cupom já expirou.';
+    case 'coupon_exhausted':
+      return 'Este cupom já foi usado o máximo de vezes.';
+    case 'coupon_not_for_product':
+      return 'Este cupom vale só para os planos.';
+    default:
+      return 'Não encontrei este cupom. Confira o código.';
+  }
+}
+
 /** "R$ 9,90". */
 export function brl(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-/** Até quantos créditos uma geração pode custar (o que fica reservado). */
 /**
  * O saldo que precisa haver para gerar: só a leitura do PDF ou da foto, que
  * é a parte cara. Os cards que passarem do saldo saem de graça.
@@ -186,10 +245,4 @@ export function requiredToGenerate(source: string, ranges?: number[][] | null): 
   if (source !== 'pdf') return 0;
   const pages = (ranges ?? []).reduce((sum, [a, b]) => sum + Math.max(0, b - a + 1), 0);
   return Math.min(pages || 100, 100) * CREDITS_PER_PAGE;
-}
-
-export function generationEstimate(source: string, cards: number): number {
-  if (source === 'pdf') return cards + 100 * CREDITS_PER_PAGE; // até 100 páginas
-  if (source === 'photo') return cards + CREDITS_PER_PAGE;
-  return cards;
 }

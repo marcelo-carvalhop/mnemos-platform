@@ -681,8 +681,43 @@ class PaymentCheckout(Base):
     billing_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     net_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # O cupom que deu o preço desta compra (digitado ou herdado de uma compra
+    # anterior com ele, enquanto o preço promocional valer).
+    coupon_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     __table_args__ = (Index("ix_payment_checkouts_user", "user_id", "created_at"),)
+
+
+class Coupon(Base):
+    """Um código de desconto criado no painel. Ver ``app.payments.coupons``."""
+
+    __tablename__ = "coupons"
+
+    code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    description: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    # Preço com o cupom, em centavos, por plano: {"essencial": 990, "ia": 2990}.
+    prices: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    redeem_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    months: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    max_redemptions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CouponRedemption(Base):
+    """Uma conta que pagou com o cupom, e até quando o preço dele vale para ela."""
+
+    __tablename__ = "coupon_redemptions"
+
+    coupon_code: Mapped[str] = mapped_column(
+        String(40), ForeignKey("coupons.code"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), primary_key=True)
+    redeemed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    benefit_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (Index("ix_coupon_redemptions_user", "user_id", "benefit_until"),)
 
 
 class PaymentEvent(Base):

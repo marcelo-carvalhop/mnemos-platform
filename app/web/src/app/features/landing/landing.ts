@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Credits, brl, type CouponOffer } from '../../core/credits';
 import { Session } from '../../core/session';
 
 interface SampleCard {
@@ -30,6 +31,9 @@ type Surface = 'phone' | 'web' | 'ink';
 })
 export class Landing {
   private readonly session = inject(Session);
+  private readonly credits = inject(Credits);
+  /** A promoção em destaque (um cupom), enquanto vale. */
+  protected readonly promo = signal<CouponOffer | null>(null);
 
   protected readonly cards: readonly SampleCard[] = [
     {
@@ -101,7 +105,7 @@ export class Landing {
       id: 'essencial',
       name: 'Essencial',
       tagline: 'Para estudar tudo o que você precisa.',
-      price: 'R$ 9,90',
+      price: 'R$ 19,90',
       per: '/mês',
       note: 'Cartão ou Pix.',
       cta: 'Assinar o Essencial',
@@ -118,7 +122,7 @@ export class Landing {
       id: 'ia',
       name: 'Com IA',
       tagline: 'Para quem cria cards com IA toda semana.',
-      price: 'R$ 29,90',
+      price: 'R$ 39,90',
       per: '/mês',
       note: 'Cartão ou Pix.',
       cta: 'Assinar o Com IA',
@@ -163,6 +167,21 @@ export class Landing {
       .options()
       .then((o) => this.inviteOnly.set(o.invite_required))
       .catch(() => undefined);
+    void this.credits.promo().then((p) => this.promo.set(p));
+  }
+
+  /** O preço do plano com o cupom da promoção, se ela cobre esse plano. */
+  protected promoPrice(tier: string): string | null {
+    const plan = this.promo()?.plans.find((p) => p.tier === tier);
+    return plan ? brl(plan.price_cents) : null;
+  }
+
+  /** "07/12". */
+  protected promoUntil(): string {
+    const p = this.promo();
+    return p
+      ? new Date(p.redeem_until).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+      : '';
   }
 
   protected reveal(): void {

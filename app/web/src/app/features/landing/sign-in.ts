@@ -11,6 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError, Offline } from '../../core/api';
+import { Credits, brl } from '../../core/credits';
 import { Session } from '../../core/session';
 import { Sync } from '../../core/sync';
 
@@ -24,8 +25,8 @@ import { Sync } from '../../core/sync';
  * páginas separadas obrigam a escolher antes de saber qual é o seu caso.
  */
 const CHOSEN: Record<string, { name: string; price: string }> = {
-  essencial: { name: 'Essencial', price: 'R$ 9,90/mês' },
-  ia: { name: 'Com IA', price: 'R$ 29,90/mês' },
+  essencial: { name: 'Essencial', price: 'R$ 19,90/mês' },
+  ia: { name: 'Com IA', price: 'R$ 39,90/mês' },
 };
 
 @Component({
@@ -135,7 +136,7 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
           @if (chosen(); as plan) {
             <p class="chosen">
               <span
-                >Plano escolhido: <strong>{{ plan.name }}</strong> · {{ plan.price }}</span
+                >Plano escolhido: <strong>{{ plan.name }}</strong> · {{ chosenPrice() }}</span
               >
               <span class="chosen-next">{{
                 creating()
@@ -319,6 +320,9 @@ export class SignIn {
   /** O plano escolhido na landing: depois de entrar, a pessoa vai direto pagar. */
   private readonly plan = this.route.snapshot.queryParamMap.get('plano');
   protected readonly chosen = signal(CHOSEN[this.plan ?? ''] ?? null);
+  /** O preço do plano escolhido, com o cupom da promoção se houver um valendo. */
+  protected readonly chosenPrice = signal(CHOSEN[this.plan ?? '']?.price ?? '');
+  private readonly credits = inject(Credits);
 
   protected readonly valid = computed(
     () =>
@@ -328,6 +332,12 @@ export class SignIn {
   );
 
   constructor() {
+    void this.credits.promo().then((promo) => {
+      const off = promo?.plans.find((p) => p.tier === this.plan);
+      if (promo && off) {
+        this.chosenPrice.set(`${brl(off.price_cents)}/mês com o cupom ${promo.code}`);
+      }
+    });
     // "Tenho um convite" na landing abre direto em criar conta.
     const params = this.route.snapshot.queryParamMap;
     if (params.has('convite')) {

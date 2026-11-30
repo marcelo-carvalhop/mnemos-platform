@@ -1789,3 +1789,40 @@ details p {
     justify-content: center;
   }
 }
+
+/* Promoção (cupom em destaque): uma faixa sob o título dos planos e o preço
+   cheio riscado acima do preço com o cupom. Some quando o cupom expira. */
+.promo {
+  margin: 18px 0 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.promo-tag {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--ai);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.promo-code {
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+}
+.tier-was {
+  margin: 10px 0 -6px;
+  font-size: 15px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

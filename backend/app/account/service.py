@@ -29,6 +29,7 @@ from app.models import (
     Card,
     CardFlags,
     ChatUsage,
+    CouponRedemption,
     Deck,
     Device,
     GenerationJob,
@@ -65,6 +66,7 @@ _OWNED = (
     RefreshToken,
     AiCreditEntry,
     ChatUsage,
+    CouponRedemption,
     PaymentCheckout,
     AdminSession,
 )

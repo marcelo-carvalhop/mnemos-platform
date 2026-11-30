@@ -5,7 +5,7 @@ import { TOPIC_MAX_CHARS } from '../../core/contract.g';
 import { ApiError } from '../../core/api';
 import { failureForCode, failureForError } from '../../core/error-copy';
 import { type Briefing, Generation } from '../../core/generation';
-import { Credits, generationEstimate, requiredToGenerate } from '../../core/credits';
+import { Credits, requiredToGenerate } from '../../core/credits';
 import { Store } from '../../core/store';
 import { Sync } from '../../core/sync';
 import { BriefingTalk, type BriefingChoice } from './briefing';
@@ -549,10 +549,9 @@ export class Create {
     return false;
   }
 
-  /** Quanto esta geração pode usar, para ninguém ser surpreendido. */
+  /** O que acontece ao gerar. O gasto aparece no extrato da Carteira. */
   protected readonly costLine = computed(() => {
     const w = this.credits.wallet();
-    const most = generationEstimate(this.source(), this.count());
     const base = 'Nada vira card sem você aprovar, um por vez.';
     if (this.atDeckLimit())
       return `O plano grátis tem até ${w?.deck_limit} baralhos. Toque em Gerar para ver os planos.`;
@@ -563,10 +562,8 @@ export class Create {
     if (!w.has_plan && left === 0)
       return 'A IA está nos planos pagos. Toque em Gerar para escolher o seu.';
     if (left < requiredToGenerate(this.source(), this.choice()?.ranges))
-      return `Ler este arquivo usa ${requiredToGenerate(this.source(), this.choice()?.ranges)} créditos e você tem ${left}. Toque em Gerar para abastecer.`;
-    return left < most
-      ? `Usa ${left} dos seus créditos; os outros cards saem por nossa conta. ${base}`
-      : `Usa até ${most} créditos de IA (você tem ${left}). ${base}`;
+      return 'Seu saldo de créditos não dá para ler este arquivo. Toque em Gerar para abastecer.';
+    return base;
   });
 
   protected readonly quotaLine = computed(() => {

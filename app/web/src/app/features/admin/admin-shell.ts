@@ -109,6 +109,7 @@ export class AdminShell {
     { path: '/admin/contas', label: 'Contas', exact: false },
     { path: '/admin/pagamentos', label: 'Pagamentos', exact: false },
     { path: '/admin/convites', label: 'Convites', exact: false },
+    { path: '/admin/cupons', label: 'Cupons', exact: false },
     { path: '/admin/registro', label: 'Registro de admin', exact: false },
   ];
 

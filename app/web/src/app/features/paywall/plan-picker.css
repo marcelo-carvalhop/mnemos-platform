@@ -354,3 +354,76 @@
   font-weight: 600;
   text-align: center;
 }
+
+/* Cupom: um link discreto que vira campo, e a confirmação depois de aplicar. */
+.was {
+  font-size: 12.5px;
+  color: var(--mn-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.coupon {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.link {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  color: var(--mn-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.coupon-on {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--mn-accent-soft);
+  color: var(--mn-text);
+  font-size: 14px;
+}
+.coupon-form {
+  display: flex;
+  gap: 8px;
+}
+.coupon-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1.5px solid var(--mn-line-strong);
+  border-radius: 10px;
+  background: var(--mn-surface-raised);
+  color: var(--mn-text);
+  font: inherit;
+  font-family: var(--mn-font-mono, 'Geist Mono', monospace);
+  letter-spacing: 0.04em;
+}
+.coupon-form input:focus-visible {
+  outline: 2px solid var(--mn-accent);
+  outline-offset: 1px;
+}
+.apply {
+  flex: none;
+  padding: 10px 16px;
+  border: 1.5px solid var(--mn-accent);
+  border-radius: 10px;
+  background: none;
+  color: var(--mn-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.apply:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -6,6 +6,8 @@ const ACTIONS: Record<string, { label: string; tone: string }> = {
   test_off: { label: 'VOLTOU PARA PRODUÇÃO', tone: 'prod' },
   invite_create: { label: 'CONVITE CRIADO', tone: 'info' },
   invite_revoke: { label: 'CONVITE REVOGADO', tone: 'info' },
+  coupon_create: { label: 'CUPOM CRIADO', tone: 'info' },
+  coupon_update: { label: 'CUPOM ALTERADO', tone: 'info' },
   credits_adjust: { label: 'CRÉDITOS', tone: 'neutral' },
   login: { label: 'ENTROU', tone: 'ok' },
   logout: { label: 'SAIU', tone: 'muted' },
@@ -117,6 +119,7 @@ export class AdminAudit {
     { id: 'test', label: 'Contas de teste' },
     { id: 'invite', label: 'Convites' },
     { id: 'credits', label: 'Créditos' },
+    { id: 'coupon', label: 'Cupons' },
     { id: 'login', label: 'Entradas' },
     { id: 'denied', label: 'Acessos negados' },
   ];

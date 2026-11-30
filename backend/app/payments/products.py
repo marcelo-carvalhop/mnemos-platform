@@ -28,11 +28,11 @@ class Product:
 
 
 PRODUCTS: dict[str, Product] = {
-    "plan": Product("plan", "Plano com IA", 2990, 0, True, IA),
-    "plan_month": Product("plan_month", "Plano com IA · 1 mês", 2990, 0, False, IA),
-    "essential": Product("essential", "Plano Essencial", 990, 0, True, ESSENTIAL),
+    "plan": Product("plan", "Plano com IA", 3990, 0, True, IA),
+    "plan_month": Product("plan_month", "Plano com IA · 1 mês", 3990, 0, False, IA),
+    "essential": Product("essential", "Plano Essencial", 1990, 0, True, ESSENTIAL),
     "essential_month": Product(
-        "essential_month", "Plano Essencial · 1 mês", 990, 0, False, ESSENTIAL
+        "essential_month", "Plano Essencial · 1 mês", 1990, 0, False, ESSENTIAL
     ),
     "pack_200": Product("pack_200", "+200 créditos de IA", 990, 200, False, None),
     "pack_500": Product("pack_500", "+500 créditos de IA", 1990, 500, False, None),

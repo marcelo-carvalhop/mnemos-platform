@@ -219,3 +219,43 @@ class AuditPage(BaseModel):
     lines: list[AuditLine]
     counts: dict[str, int]
     denied_24h: int
+
+
+class CouponSummary(BaseModel):
+    coupon: str  # o código que a pessoa digita
+    description: str
+    essencial_cents: int | None
+    ia_cents: int | None
+    essencial_list_cents: int
+    ia_list_cents: int
+    redeem_until: datetime
+    months: int
+    max_redemptions: int | None
+    used: int
+    featured: bool
+    active: bool
+    expired: bool
+    created_at: datetime
+
+
+class CouponList(BaseModel):
+    coupons: list[CouponSummary]
+
+
+class CouponCreateBody(BaseModel):
+    coupon: str = Field(min_length=3, max_length=40)
+    description: str = Field(default="", max_length=200)
+    essencial_cents: int | None = Field(default=None, ge=100, le=100000)
+    ia_cents: int | None = Field(default=None, ge=100, le=100000)
+    # Último dia em que o código pode ser usado (inclusive, horário de Brasília).
+    redeem_until: date
+    months: int = Field(default=1, ge=1, le=24)
+    max_redemptions: int | None = Field(default=None, ge=1, le=100000)
+    featured: bool = False
+    code: str = Field(min_length=6, max_length=8)
+
+
+class CouponUpdateBody(BaseModel):
+    active: bool | None = None
+    featured: bool | None = None
+    code: str = Field(min_length=6, max_length=8)

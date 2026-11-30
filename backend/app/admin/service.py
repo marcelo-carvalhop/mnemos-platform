@@ -58,6 +58,7 @@ AUDIT_GROUPS = {
     "test": ("test_on", "test_off"),
     "invite": ("invite_create", "invite_revoke"),
     "credits": ("credits_adjust",),
+    "coupon": ("coupon_create", "coupon_update"),
     "login": ("login", "logout"),
     "denied": ("denied", "code_failed"),
 }

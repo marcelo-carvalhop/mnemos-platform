@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from app.credits import service
 from app.deps import CurrentUser, DbSession
 from app.models import User
+from app.payments import coupons
 from app.payments import service as payments
 from app.payments.products import PRODUCTS
 
@@ -44,6 +45,13 @@ class PlanOffer(BaseModel):
     monthly_credits: int
     subscription: str  # produto da assinatura (cartão)
     one_month: str  # produto do mês avulso (Pix ou cartão)
+    # O preço para esta conta, quando um cupom que ela usou ainda vale.
+    your_price_cents: int | None = None
+
+
+class CouponBenefit(BaseModel):
+    code: str
+    until: datetime
 
 
 class WalletResponse(BaseModel):
@@ -69,6 +77,7 @@ class WalletResponse(BaseModel):
     packs: list[CreditPack]
     plan_price_cents: int
     pix: bool
+    coupon: CouponBenefit | None = None
     history: list[CreditLine]
 
 
@@ -103,7 +112,10 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
         until = getattr(user, field)
         if not until or until <= datetime.now(UTC):
             sub = None  # assinatura antiga, já vencida
+    found = coupons.benefit(session, user_id, datetime.now(UTC))
+    promo = (found[0].prices or {}) if found else {}
     return WalletResponse(
+        coupon=CouponBenefit(code=found[0].code, until=found[1].benefit_until) if found else None,
         has_plan=w.has_plan,
         plan_total=w.plan_total,
         plan_used=w.plan_used,
@@ -127,6 +139,7 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
                 monthly_credits=service.ESSENTIAL_MONTHLY,
                 subscription="essential",
                 one_month="essential_month",
+                your_price_cents=promo.get(service.ESSENTIAL),
             ),
             PlanOffer(
                 tier=service.IA,
@@ -135,6 +148,7 @@ def get_wallet(user_id: CurrentUser, session: DbSession) -> WalletResponse:
                 monthly_credits=service.PLAN_MONTHLY,
                 subscription="plan",
                 one_month="plan_month",
+                your_price_cents=promo.get(service.IA),
             ),
         ],
         packs=[

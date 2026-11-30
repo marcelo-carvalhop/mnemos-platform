@@ -27,7 +27,8 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.credits import service as credits
-from app.models import PaymentCheckout, PaymentEvent, User
+from app.models import CouponRedemption, PaymentCheckout, PaymentEvent, User
+from app.payments import coupons
 from app.payments.products import IA, PRODUCTS, SUBSCRIPTIONS, Product
 
 log = logging.getLogger("app.payments")
@@ -151,9 +152,17 @@ def _client(environment: str = PRODUCTION) -> httpx.Client:
 
 
 def start_checkout(
-    session: Session, user_id: str, product_key: str, *, now: datetime | None = None
+    session: Session,
+    user_id: str,
+    product_key: str,
+    *,
+    coupon: str | None = None,
+    now: datetime | None = None,
 ) -> PaymentCheckout:
-    """Cria o Checkout no Asaas e devolve a linha com o link para pagar."""
+    """Cria o Checkout no Asaas e devolve a linha com o link para pagar.
+
+    ``coupon`` é o código digitado; inválido levanta ``coupons.CouponError``.
+    """
     now = now or datetime.now(UTC)
     product = PRODUCTS.get(product_key)
     if product is None:
@@ -164,16 +173,18 @@ def start_checkout(
 
     if product.credits and credits.tier_of(user, now) == credits.FREE:
         raise PlanRequiredForPacks(product.key)
+    price = coupons.price_for(session, user_id, product, coupon, now)
     environment = environment_for(user)
     row = PaymentCheckout(
         id=secrets.token_hex(18),
         user_id=user_id,
         product=product.key,
-        value_cents=product.price_cents,
+        value_cents=price.cents,
         credits=product.credits,
         status="pending",
         created_at=now,
         environment=environment,
+        coupon_code=price.coupon_code,
     )
     if user.billing_cpf:
         # Nome e CPF já guardados: assinatura (ou cobrança) direto na API, e a
@@ -183,7 +194,7 @@ def start_checkout(
         session.add(row)
         session.flush()
         return row
-    body = _checkout_body(product, row.id, user.email, now, environment)
+    body = _checkout_body(product, row.id, user.email, now, environment, row.value_cents)
     try:
         with _client(environment) as client:
             response = client.post("/checkouts", json=body)
@@ -224,7 +235,7 @@ def _start_card_invoice(
     today = now.astimezone(credits.TZ).date().isoformat()
     common = {
         "billingType": "CREDIT_CARD",
-        "value": product.price_cents / 100,
+        "value": row.value_cents / 100,
         "description": f"Mnemos · {product.label}",
         "externalReference": row.id,
     }
@@ -271,7 +282,12 @@ def _start_card_invoice(
 
 
 def _checkout_body(
-    product: Product, checkout_id: str, email: str, now: datetime, environment: str = PRODUCTION
+    product: Product,
+    checkout_id: str,
+    email: str,
+    now: datetime,
+    environment: str = PRODUCTION,
+    value_cents: int | None = None,
 ) -> dict:
     base = get_settings().public_web_url.rstrip("/")
     back = f"{base}/carteira?pagamento={checkout_id}"
@@ -295,7 +311,7 @@ def _checkout_body(
                 "name": product.label[:30],
                 "description": _description(product),
                 "quantity": 1,
-                "value": product.price_cents / 100,
+                "value": (product.price_cents if value_cents is None else value_cents) / 100,
                 "imageBase64": _ITEM_IMAGE,
             }
         ],
@@ -420,6 +436,9 @@ def _mark_paid(session: Session, row: PaymentCheckout, now: datetime) -> None:
     if row.status != "paid":
         row.status = "paid"
         row.paid_at = row.paid_at or now
+    if row.coupon_code:
+        # A primeira compra paga com o cupom marca o começo do preço dele.
+        coupons.redeem(session, row.user_id, row.coupon_code, row.paid_at or now)
     product = PRODUCTS.get(row.product)
     if product and product.recurring and row.provider_checkout_id:
         # Uma assinatura nova (não a renovação de uma antiga): volta a renovar.
@@ -481,6 +500,7 @@ def _payment_received(session: Session, payment: dict, environment: str, now: da
         elif row.product in SUBSCRIPTIONS and row.status == "paid":
             _extend_plan(session, row.user_id, now, PRODUCTS[row.product].plan)
         session.flush()
+        _end_promo_if_due(session, row, payment, environment, now)
         return f"payment linked to {row.product}"
 
     if not payment.get("subscription") or not customer:
@@ -508,12 +528,53 @@ def _payment_received(session: Session, payment: dict, environment: str, now: da
         created_at=now,
         paid_at=now,
         environment=environment,
+        coupon_code=plan.coupon_code,
     )
     _link_payment(renewal, payment)
     session.add(renewal)
     _extend_plan(session, plan.user_id, now, PRODUCTS[plan.product].plan)
     session.flush()
+    _end_promo_if_due(session, plan, payment, environment, now)
     return "plan renewed"
+
+
+def _end_promo_if_due(
+    session: Session, sub: PaymentCheckout, payment: dict, environment: str, now: datetime
+) -> None:
+    """Assinatura com cupom: se o preço promocional acaba antes da próxima
+    cobrança, a assinatura no Asaas volta ao preço cheio a partir dela.
+
+    Falhar aqui não pode desfazer o pagamento que acabou de entrar: fica no
+    log, e a próxima cobrança tenta de novo.
+    """
+    product = PRODUCTS.get(sub.product)
+    subscription_id = payment.get("subscription")
+    if not sub.coupon_code or not subscription_id or product is None or not product.recurring:
+        return
+    paid = _cents(payment.get("value"))
+    if paid is None or paid >= product.price_cents:
+        return
+    found = session.get(CouponRedemption, (sub.coupon_code, sub.user_id))
+    if found is not None and found.benefit_until > now + PLAN_PERIOD:
+        return
+    try:
+        with _client(environment) as client:
+            updated = client.post(
+                f"/subscriptions/{subscription_id}",
+                json={"value": product.price_cents / 100, "updatePendingPayments": True},
+            )
+    except httpx.HTTPError as exc:
+        log.warning("asaas: could not end promo on %s: %s", subscription_id, exc)
+        return
+    if updated.status_code != 200:
+        log.warning(
+            "asaas: promo end refused on %s: %s %s",
+            subscription_id,
+            updated.status_code,
+            updated.text[:300],
+        )
+    else:
+        log.info("subscription %s back to full price", subscription_id)
 
 
 def _payment_refunded(session: Session, payment: dict, environment: str, now: datetime) -> str:
@@ -618,7 +679,12 @@ class PixCharge:
 
 
 def start_pix(
-    session: Session, user_id: str, product_key: str, *, now: datetime | None = None
+    session: Session,
+    user_id: str,
+    product_key: str,
+    *,
+    coupon: str | None = None,
+    now: datetime | None = None,
 ) -> PixCharge:
     """Pix sem sair do Mnemos: uma cobrança avulsa no Asaas e o QR dela.
 
@@ -639,16 +705,18 @@ def start_pix(
     environment = environment_for(user)
     if not pix_enabled(environment):
         raise PaymentsUnavailable(f"pix disabled for {environment}")
+    price = coupons.price_for(session, user_id, product, coupon, now)
     row = PaymentCheckout(
         id=secrets.token_hex(18),
         user_id=user_id,
         product=product.key,
-        value_cents=product.price_cents,
+        value_cents=price.cents,
         credits=product.credits,
         status="pending",
         created_at=now,
         environment=environment,
         billing_type="PIX",
+        coupon_code=price.coupon_code,
     )
     try:
         with _client(environment) as client:
@@ -658,7 +726,7 @@ def start_pix(
                 json={
                     "customer": customer,
                     "billingType": "PIX",
-                    "value": product.price_cents / 100,
+                    "value": row.value_cents / 100,
                     "dueDate": now.astimezone(credits.TZ).date().isoformat(),
                     "description": f"Mnemos · {product.label}",
                     "externalReference": row.id,

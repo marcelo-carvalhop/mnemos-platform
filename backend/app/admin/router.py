@@ -6,7 +6,7 @@ não conta que o admin existe.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -20,6 +20,10 @@ from app.admin.schemas import (
     AdminSessionOpened,
     AuditPage,
     CodeBody,
+    CouponCreateBody,
+    CouponList,
+    CouponSummary,
+    CouponUpdateBody,
     CreditsBody,
     InviteCreateBody,
     InviteCreated,
@@ -30,9 +34,12 @@ from app.admin.schemas import (
     PaymentsPage,
     TestModeBody,
 )
+from app.credits import service as credits
 from app.deps import DbSession
-from app.models import AdminSession, Invite, User
+from app.models import AdminSession, Coupon, Invite, User
+from app.payments import coupons
 from app.payments import service as payments
+from app.payments.products import PRODUCTS
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"], include_in_schema=False)
 
@@ -241,6 +248,115 @@ def invite_people(invite_id: str, admin: CurrentAdmin, session: DbSession) -> In
 def audit(
     admin: CurrentAdmin,
     session: DbSession,
-    type: Literal["all", "test", "invite", "credits", "login", "denied"] = "all",
+    type: Literal["all", "test", "invite", "credits", "coupon", "login", "denied"] = "all",
 ) -> AuditPage:
     return service.audit_page(session, type)
+
+
+def _coupon_list(session, now: datetime) -> CouponList:
+    return CouponList(
+        coupons=[
+            CouponSummary(
+                coupon=c.code,
+                description=c.description,
+                essencial_cents=(c.prices or {}).get("essencial"),
+                ia_cents=(c.prices or {}).get("ia"),
+                essencial_list_cents=PRODUCTS["essential"].price_cents,
+                ia_list_cents=PRODUCTS["plan"].price_cents,
+                redeem_until=c.redeem_until,
+                months=c.months,
+                max_redemptions=c.max_redemptions,
+                used=used,
+                featured=c.featured,
+                active=c.active,
+                expired=now > c.redeem_until,
+                created_at=c.created_at,
+            )
+            for c, used in coupons.all_coupons(session)
+        ]
+    )
+
+
+def _brl(cents: int | None) -> str:
+    return "—" if cents is None else f"R$ {cents / 100:.2f}".replace(".", ",")
+
+
+@router.get("/coupons", operation_id="adminCoupons", response_model=CouponList)
+def coupon_list(admin: CurrentAdmin, session: DbSession) -> CouponList:
+    return _coupon_list(session, datetime.now(UTC))
+
+
+@router.post("/coupons", operation_id="adminCreateCoupon", response_model=CouponList)
+def create_coupon(
+    body: CouponCreateBody, request: Request, admin: CurrentAdmin, session: DbSession
+) -> CouponList:
+    now = datetime.now(UTC)
+    actor = admin.user
+    _check(session, request, actor, body.code, now)
+    until = datetime.combine(body.redeem_until, time(23, 59, 59), tzinfo=credits.TZ)
+    try:
+        coupon = coupons.create(
+            session,
+            code=body.coupon,
+            description=body.description,
+            prices={"essencial": body.essencial_cents, "ia": body.ia_cents},
+            redeem_until=until,
+            months=body.months,
+            max_redemptions=body.max_redemptions,
+            featured=body.featured,
+            now=now,
+        )
+    except coupons.CouponError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, exc.reason) from exc
+    auth.log(
+        session,
+        request,
+        "coupon_create",
+        actor=actor,
+        target_label=coupon.code,
+        detail=(
+            f"Criou o cupom {coupon.code}: Essencial {_brl(body.essencial_cents)}, "
+            f"Com IA {_brl(body.ia_cents)}, por {coupon.months} meses, "
+            f"até {body.redeem_until.strftime('%d/%m/%Y')}."
+        ),
+        now=now,
+    )
+    session.commit()
+    return _coupon_list(session, now)
+
+
+@router.post("/coupons/{coupon_code}", operation_id="adminUpdateCoupon", response_model=CouponList)
+def update_coupon(
+    coupon_code: str,
+    body: CouponUpdateBody,
+    request: Request,
+    admin: CurrentAdmin,
+    session: DbSession,
+) -> CouponList:
+    now = datetime.now(UTC)
+    coupon = session.get(Coupon, coupons.normalize(coupon_code))
+    if coupon is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "coupon_not_found")
+    actor = admin.user
+    _check(session, request, actor, body.code, now)
+    changes = []
+    if body.active is not None and body.active != coupon.active:
+        coupon.active = body.active
+        changes.append("ativou" if body.active else "desativou")
+    if body.featured is not None and body.featured != coupon.featured:
+        if body.featured:
+            coupons.unfeature_all(session)
+        coupon.featured = body.featured
+        changes.append("pôs em destaque no site" if body.featured else "tirou do destaque")
+    if changes:
+        auth.log(
+            session,
+            request,
+            "coupon_update",
+            actor=actor,
+            target_label=coupon.code,
+            detail=f"{' e '.join(changes).capitalize()} o cupom {coupon.code}.",
+            now=now,
+        )
+    session.commit()
+    return _coupon_list(session, now)
