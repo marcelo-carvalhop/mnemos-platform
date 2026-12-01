@@ -51,7 +51,7 @@ const COUNTS = [5, 10, 20];
               >
                 {{ short(a.name) }}
                 @if (pickedIn(a.area); as n) {
-                  <span class="dot">{{ n }}</span>
+                  <span class="dot" [attr.aria-label]="n + ' escolhidos'"></span>
                 }
               </button>
             }
@@ -70,6 +70,7 @@ const COUNTS = [5, 10, 20];
                   <button
                     type="button"
                     class="row pick"
+                    [attr.data-topic]="t.topic"
                     role="checkbox"
                     [attr.aria-checked]="picked().has(t.topic)"
                     (click)="toggle(t.topic)"
@@ -173,17 +174,15 @@ const COUNTS = [5, 10, 20];
       font-weight: 600;
       box-shadow: 0 1px 2px rgba(15, 28, 61, 0.1);
     }
+    /* Marca de que há assunto escolhido na área; sem número, para caber. */
     .dot {
-      display: inline-grid;
-      place-items: center;
-      min-width: 18px;
-      height: 18px;
-      margin-left: 4px;
+      position: absolute;
+      top: 6px;
+      right: 10px;
+      width: 7px;
+      height: 7px;
       border-radius: 999px;
       background: var(--mn-highlight);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 600;
     }
     .between {
       display: flex;
@@ -334,6 +333,12 @@ export class ProvasChoose {
     if (!hit) return;
     this.area.set(hit.area);
     this.picked.set(new Set([t!]));
+    // Chegando pelo raio-x, o assunto marcado aparece na tela.
+    setTimeout(() =>
+      document
+        .querySelector(`[data-topic="${t}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
   }
 
   protected short(name: string): string {
