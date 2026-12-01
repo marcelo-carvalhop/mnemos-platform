@@ -144,13 +144,13 @@ h2 {
 /* Topo: a promessa e o vídeo. */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 48px;
   align-items: center;
   padding-top: 64px;
 }
 h1 {
-  font-size: clamp(32px, 4.4vw, 56px);
+  font-size: clamp(32px, 3.6vw, 50px);
   font-weight: 600;
   line-height: 1.06;
   letter-spacing: -0.03em;

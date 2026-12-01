@@ -36,8 +36,8 @@ import { Session } from '../../core/session';
       <figure class="shot">
         <img
           src="/landing/device-terminal.webp"
-          width="560"
-          height="1046"
+          width="490"
+          height="954"
           alt="O terminal Mnemos: tela de tinta eletrônica mostrando a fila de hoje"
         />
       </figure>
