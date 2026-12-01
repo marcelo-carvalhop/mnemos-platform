@@ -7,15 +7,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 22px;
+  gap: 16px;
+  margin-bottom: 20px;
 }
 h1 {
   font-size: 34px;
 }
 
 .create {
-  padding: 11px 20px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 18px;
   background: var(--mn-ai);
   color: var(--mn-text-on-hero);
   border-radius: var(--mn-radius-pill);
@@ -28,186 +31,118 @@ h1 {
   background: var(--mn-accent-hover);
 }
 
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
 /* Uma linha de entrada mais larga que a medida de leitura confortável vira um
- * campo em que o cursor se perde. A busca da App Store e a do iCloud.com ficam
- * em ~400–560 px por mais larga que seja a janela. */
+ * campo em que o cursor se perde. */
 .search {
-  width: 100%;
+  flex: 1 1 320px;
   max-width: 480px;
+  min-height: 46px;
   font: inherit;
-  font-size: 15px;
-  padding: 12px 16px;
+  font-size: 16px;
+  padding: 0 16px;
   border: 1px solid var(--mn-line);
   border-radius: var(--mn-radius);
   background: var(--mn-surface-raised);
   color: var(--mn-text);
-  margin-bottom: 26px;
 }
 .search:focus {
   border-color: var(--mn-highlight);
 }
 
-/* Duas colunas onde a largura existe: uma lista de baralhos num monitor é uma
- * coluna estreita cercada de nada. */
-.decks,
-.results {
-  list-style: none;
-  padding: 0;
-  /* A mesma distância da barra de busca que a grade de baralhos tem. */
-  margin: var(--mn-gap-5) 0 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 14px;
-}
-
-.decks a,
-.results a {
-  display: block;
-  padding: 18px;
-  border: 1px solid var(--mn-line);
-  border-radius: var(--mn-radius-lg);
-  background: var(--mn-surface-raised);
-  text-decoration: none;
-  color: inherit;
-}
-.decks a:hover,
-.results a:hover {
-  border-color: var(--mn-accent);
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.row h2 {
-  font-size: 16.5px;
-  font-family: var(--mn-font-ui);
-  letter-spacing: 0;
-}
-.row span {
-  color: var(--mn-text-muted);
-}
-
-.bar {
-  height: 4px;
-  background: var(--mn-line);
-  border-radius: 3px;
-  overflow: hidden;
-  margin: 14px 0 8px;
-}
-.bar span {
-  display: block;
-  height: 100%;
-  background: var(--mn-accent);
-}
-
-.meta {
-  margin: 12px 0 0;
-  font-size: 12.5px;
-  color: var(--mn-text-muted);
-}
-.bar + .meta {
-  margin-top: 0;
-}
-
-.results strong {
-  display: block;
-  font-size: 15px;
-  margin-bottom: 6px;
-}
-.results span {
-  font-size: 13px;
-  color: var(--mn-text-muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.empty {
-  margin-top: var(--mn-gap-5);
-  text-align: center;
-  padding: 50px 24px;
-  border: 1px solid var(--mn-line);
-  border-radius: var(--mn-radius-lg);
-}
-.empty h2 {
-  font-size: 21px;
-  margin-bottom: 8px;
-}
-.empty p {
-  color: var(--mn-text-muted);
-  max-width: 46ch;
-  margin: 0 auto 22px;
-  line-height: 1.6;
-  font-size: 14px;
-}
-.empty-line {
-  color: var(--mn-text-muted);
-  font-size: 14px;
-}
-
-/* --- redesign: filtros, grade de três colunas e a barra de três segmentos --- */
-
-.tools {
-  display: flex;
-  align-items: center;
-  gap: var(--mn-gap-3);
-}
-.tools .search {
-  flex: 1;
-  margin: 0;
-}
-
 .chips {
   display: flex;
-  gap: var(--mn-gap-2);
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .chips button {
-  border: 1px solid var(--mn-line-strong);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid var(--mn-outline);
+  border-radius: var(--mn-radius-pill);
   background: none;
   color: var(--mn-text-muted);
+  font: inherit;
   font-size: 13px;
-  padding: 9px 15px;
-  border-radius: var(--mn-radius-pill);
+  cursor: pointer;
+}
+.chips button:hover {
+  background: var(--mn-surface-soft);
 }
 .chips button.on {
   background: var(--mn-accent);
   border-color: var(--mn-accent);
   color: var(--mn-text-on-accent);
-  font-weight: 500;
+}
+.chips .count {
+  font-family: var(--mn-font-mono);
+  font-size: 11.5px;
+  opacity: 0.75;
 }
 
-/* Três colunas: num monitor, uma lista de baralhos em coluna única obriga a
- * rolar por algo que cabe de uma vez. */
+/* Três colunas onde a largura existe: num monitor, uma lista de baralhos em
+ * coluna única obriga a rolar por algo que cabe de uma vez. */
 .decks {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--mn-gap-4);
   list-style: none;
   padding: 0;
   margin: var(--mn-gap-5) 0 0;
 }
 .decks li {
+  position: relative;
   background: var(--mn-surface-raised);
   border: 1px solid var(--mn-line);
   border-radius: var(--mn-radius-xl);
-  padding: 24px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
+  transition: border-color 0.2s var(--mn-ease);
+}
+.decks li:hover {
+  border-color: var(--mn-outline);
+}
+/* O cartão inteiro abre o baralho: o link do título se estica por cima dele. */
+.cover {
+  color: inherit;
+  text-decoration: none;
+}
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.cover:focus-visible {
+  outline: none;
+}
+.cover:focus-visible::after {
+  outline: 2px solid var(--mn-highlight);
+  outline-offset: 2px;
 }
 .decks h2 {
-  font-size: 20px;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.decks .updated {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--mn-text-faint);
 }
 .decks .bar {
   display: flex;
   gap: 6px;
-  height: 8px;
-  margin-top: 20px;
-  background: none;
+  height: 6px;
+  margin-top: 16px;
 }
 .decks .bar span {
   border-radius: 4px;
@@ -221,30 +156,31 @@ h1 {
 .decks .bar .rest {
   background: var(--mn-accent-soft);
 }
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 14px;
+}
 .decks .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 12px;
+  gap: 4px 14px;
+  margin: 0;
   font-size: 12.5px;
   color: var(--mn-text-muted);
 }
-.decks .meta .due {
-  color: var(--mn-text);
-  font-weight: 600;
-}
-.decks .meta .total {
-  color: var(--mn-text-fainter);
-}
-
-/* A chave da barra de três segmentos. Cada ponto usa a cor do segmento que
- * nomeia; o de "total" é `--mn-accent-60` e não `--mn-line`, que dava ≈1,5:1
- * sobre o card — abaixo dos 3:1 exigidos de um gráfico que carrega
- * significado. Um marcador que não se enxerga não é marcador. */
 .decks .meta span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.decks .meta .due {
+  color: var(--mn-text);
+  font-weight: 600;
 }
 .decks .meta .dot {
   width: 8px;
@@ -255,51 +191,129 @@ h1 {
 .decks .meta .due .dot {
   background: var(--mn-accent);
 }
-.decks .meta .total .dot {
-  background: var(--mn-accent-60);
-}
-
-.actions {
-  display: flex;
-  gap: var(--mn-gap-2);
-  margin-top: auto;
-  padding-top: 18px;
-}
-.actions a {
+/* Por cima do link que cobre o cartão. */
+.study {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 16px;
   border-radius: var(--mn-radius-pill);
-  font-size: 13.5px;
-  font-weight: 600;
-  padding: 10px 14px;
-  text-decoration: none;
-  text-align: center;
-}
-.actions .study {
-  flex: 1;
   background: var(--mn-accent);
   color: var(--mn-text-on-accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
 }
-.actions .open {
-  border: 1px solid var(--mn-outline);
+.study:hover {
+  background: var(--mn-accent-hover);
+}
+
+/* Busca */
+.found {
+  margin: var(--mn-gap-5) 0 0;
+  font-size: 13.5px;
+  color: var(--mn-text-faint);
+}
+.results {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  max-width: 720px;
+  border: 1px solid var(--mn-line);
+  border-radius: var(--mn-radius-lg);
+  background: var(--mn-surface-raised);
+  overflow: hidden;
+}
+.results li + li {
+  border-top: 1px solid var(--mn-line);
+}
+.results a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
   color: var(--mn-text);
+  text-decoration: none;
+}
+.results a:hover {
+  background: var(--mn-surface-sunken);
+}
+.results .from {
+  font-family: var(--mn-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mn-text-faint);
+}
+.results strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.results .back {
+  font-size: 13px;
+  color: var(--mn-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Vazios */
+.empty {
+  margin-top: var(--mn-gap-5);
+  text-align: center;
+  padding: 48px 24px;
+  border: 1px dashed var(--mn-outline);
+  border-radius: var(--mn-radius-lg);
+}
+.empty.small {
+  padding: 32px 24px;
+}
+.empty h2 {
+  font-size: 20px;
+  margin-bottom: 8px;
+}
+.empty p {
+  max-width: 440px;
+  margin: 0 auto 18px;
+  line-height: 1.6;
+  font-size: 14px;
+  color: var(--mn-text-muted);
+}
+.link {
+  min-height: 40px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mn-highlight);
+  cursor: pointer;
 }
 
 @media (max-width: 1100px) {
   .decks {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 760px) {
-  .tools {
-    flex-direction: column;
-    align-items: stretch;
+  h1 {
+    font-size: 30px;
+  }
+  .search {
+    max-width: none;
+    flex-basis: 100%;
   }
   .decks {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
-}
-
-.decks .updated {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--mn-text-faint);
+  .decks li {
+    padding: 18px;
+  }
 }
