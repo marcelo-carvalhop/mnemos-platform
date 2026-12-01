@@ -30,7 +30,12 @@ const COUNTS = [5, 10, 20];
       <div class="sec tight">
         <h1 class="t">O que você vai estudar?</h1>
         <p class="sub">
-          Escolha um ou mais assuntos. As questões são de provas anteriores do Enem.
+          Escolha um ou mais assuntos. As questões são de provas anteriores
+          {{
+            catalog()?.exam_name === 'Enem'
+              ? 'do Enem'
+              : 'da ' + catalog()?.exam_name + ' e do Enem'
+          }}.
         </p>
       </div>
 
@@ -352,7 +357,7 @@ export class ProvasChoose {
   }
 
   protected detail(t: TopicChoice): string {
-    const parts = [`cai em ${t.presence} de 10 provas`];
+    const parts = [`cai em ${t.presence} de ${this.catalog()?.editions ?? 10} provas`];
     parts.push(
       t.available ? `${t.available} ${t.available === 1 ? 'nova' : 'novas'}` : 'todas feitas',
     );

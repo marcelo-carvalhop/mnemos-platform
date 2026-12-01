@@ -49,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--years")
     p = sub.add_parser("classify-collect")
     p.add_argument("batch_id")
+    p = sub.add_parser("import-prepared")
+    p.add_argument("path", help="JSON com uma lista de questões já montadas")
     p = sub.add_parser("classify-apply")
     p.add_argument("path", help="JSON com {results: [...]} ou pasta com vários")
     sub.add_parser("stats")
@@ -76,6 +78,14 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "classify-collect":
             stats = classify.collect_batch(session, args.batch_id)
             print("ainda processando" if stats is None else stats)
+        elif args.cmd == "import-prepared":
+            import json
+
+            rows = json.loads(open(args.path, encoding="utf-8").read())
+            n = importers.import_prepared(session, rows)
+            session.commit()
+            print(f"{n} questões gravadas")
+            service.clear_profile_cache()
         elif args.cmd == "classify-apply":
             print(classify.apply_file(session, args.path))
             service.clear_profile_cache()

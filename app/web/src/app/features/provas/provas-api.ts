@@ -48,6 +48,7 @@ export interface GoalIn {
 export interface Goal {
   id: string;
   exam: string;
+  exam_name: string;
   course: Course | null;
   second_course: Course | null;
   modality: 'ampla' | 'cotas';
@@ -111,6 +112,7 @@ export interface Suggestion {
   available: number;
   count: number;
   why: string;
+  editions: number;
 }
 
 export interface TopicChoice {
@@ -125,6 +127,8 @@ export interface TopicChoice {
 
 export interface TopicCatalog {
   ready: boolean;
+  editions: number;
+  exam_name: string;
   areas: {
     area: Area;
     name: string;
@@ -199,6 +203,8 @@ export interface Question {
   topic: string | null;
   topic_name: string | null;
   topic_presence: number | null;
+  editions: number;
+  source_label: string;
   context: string | null;
   stem: string | null;
   alternatives: Alternative[];
@@ -250,6 +256,8 @@ export interface SessionResult {
 
 export interface ExamProfile {
   exam: string;
+  exam_name: string;
+  window: number;
   first_year: number | null;
   last_year: number | null;
   editions: number;

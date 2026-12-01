@@ -633,3 +633,83 @@ def test_classify_apply_file(tmp_path):
         session.delete(stored)
         session.commit()
     service.clear_profile_cache()
+
+
+# --- prova própria (PSUM da Unit) ---------------------------------------------
+
+
+def _psum_rows(n: int = 12) -> list[dict]:
+    rows = []
+    for i in range(1, n + 1):
+        area, subject, topic = (
+            ("natureza", "biologia", "ecologia")
+            if i % 2
+            else ("matematica", "matematica", "funcoes")
+        )
+        rows.append(
+            {
+                "id": f"unit-psum-2024-2-{i}",
+                "exam": "psum",
+                "year": 2024,
+                "number": i,
+                "area": area,
+                "subject": subject,
+                "topic": topic,
+                "formats": ["conceito-direto"],
+                "context": "Texto.",
+                "stem": f"Pergunta {i}?",
+                "alternatives": [
+                    {"letter": letter, "text": f"op {letter}", "image": None} for letter in "ABCDE"
+                ],
+                "answer": "B",
+                "explanation": "Porque.",
+                "trap": "A: engana.",
+                "card_front": "Ideia?",
+                "card_back": "Ideia.",
+                "source": "unit.br",
+            }
+        )
+    return rows
+
+
+def test_unit_goal_uses_psum_first_and_fills_with_enem(client, headers):
+    with SessionLocal() as session:
+        importers.import_extra(session)
+        importers.import_prepared(session, _psum_rows())
+        session.commit()
+    service.clear_profile_cache()
+    goal = client.put(
+        "/v1/exams/goal", json=goal_body(course_id=UNIT_ID, start_mode="basic"), headers=headers
+    ).json()
+    assert goal["exam"] == "psum" and goal["exam_name"] == "Unit Medicina"
+
+    profile = client.get("/v1/exams/profile", headers=headers).json()
+    assert profile["exam_name"] == "Unit Medicina" and profile["window"] == 1
+
+    s = client.post(
+        "/v1/exams/sessions",
+        json={"kind": "custom", "topics": ["ecologia"], "count": 10},
+        headers=headers,
+    ).json()
+    labels = [q["source_label"] for q in s["questions"]]
+    own = [q for q in s["questions"] if q["id"].startswith("unit-psum")]
+    # A Unit pesa 4 vezes mais: quase todas as 6 de ecologia dela entram, e o Enem completa.
+    assert len(own) >= 4
+    assert own[0]["source_label"].startswith("Unit Medicina 2024.2 · questão")
+    assert any(label.startswith("Enem") for label in labels)
+
+    with SessionLocal() as session:
+        session.execute(
+            delete(QuestionAttempt).where(QuestionAttempt.question_id.like("unit-psum-%"))
+        )
+        session.execute(delete(ExamQuestion).where(ExamQuestion.exam == "psum"))
+        session.commit()
+    service.clear_profile_cache()
+
+
+def test_source_label():
+    assert taxonomy.source_label("enem", 2023, 140) == "Enem 2023 · questão 140"
+    assert (
+        taxonomy.source_label("psum", 2026, 7, "unit-psum-2026-1-7")
+        == "Unit Medicina 2026.1 · questão 7"
+    )

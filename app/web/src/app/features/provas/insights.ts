@@ -22,7 +22,7 @@ async function startTopic(_api: ProvasApi, router: Router, topic: string): Promi
       <a class="back" routerLink="/provas">‹ Provas</a>
       @if (p(); as p) {
         <div class="sec tight">
-          <h1 class="t">Raio-x do Enem</h1>
+          <h1 class="t">Raio-x · {{ p.exam_name }}</h1>
           <p class="muted">
             {{ p.editions }} provas, de {{ p.first_year }} a {{ p.last_year }} ·
             {{ p.questions | number }} questões
@@ -44,11 +44,21 @@ async function startTopic(_api: ProvasApi, router: Router, topic: string): Promi
         <section class="sec">
           <p class="eyebrow">Formato</p>
           <p class="sub">
-            180 questões de 5 alternativas, em 2 dias. A nota é pela TRI: acertar as fáceis com
-            consistência vale mais que acertar difíceis no chute.
+            @if (p.exam === 'psum') {
+              1ª fase com 40 questões de 5 alternativas nas 4 áreas do Enem. Os acertos valem por
+              peso: Natureza 4, Linguagens 2, Humanas 1 e Matemática 1.
+            } @else {
+              180 questões de 5 alternativas, em 2 dias. A nota é pela TRI: acertar as fáceis com
+              consistência vale mais que acertar difíceis no chute.
+            }
           </p>
           <p class="muted">
-            A redação conta na média do Sisu, mas fica fora do Mnemos por enquanto.
+            @if (p.exam === 'psum') {
+              A 2ª fase (discursivas de Natureza e redação) fica fora do Mnemos por enquanto. As
+              sessões completam com questões do Enem do mesmo assunto.
+            } @else {
+              A redação conta na média do Sisu, mas fica fora do Mnemos por enquanto.
+            }
           </p>
         </section>
 
@@ -74,14 +84,14 @@ async function startTopic(_api: ProvasApi, router: Router, topic: string): Promi
 
         @if (p.returns.length) {
           <section class="sec">
-            <p class="eyebrow">Sempre volta · últimas 10 provas</p>
+            <p class="eyebrow">Sempre volta · últimas {{ p.window }} provas</p>
             <div class="tile rows">
               @for (t of p.returns; track t.topic) {
                 <button type="button" class="row" (click)="train(t.topic)" [disabled]="busy()">
                   <span>
                     <b>{{ t.name }}</b>
                     <small>
-                      {{ t.presence }} de 10 · {{ t.subject }}
+                      {{ t.presence }} de {{ p.window }} · {{ t.subject }}
                       @if (t.accuracy !== null) {
                         · você acerta {{ t.accuracy * 100 | number: '1.0-0' }}%
                       }
@@ -302,7 +312,7 @@ export class ProvasProfile {
                   <span>
                     <b>{{ l.name }}</b>
                     <small
-                      >{{ l.presence }} de 10 provas · você acerta
+                      >{{ l.presence }} das últimas provas · você acerta
                       {{ l.accuracy * 100 | number: '1.0-0' }}%</small
                     >
                   </span>

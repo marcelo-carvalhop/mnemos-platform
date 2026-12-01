@@ -134,6 +134,11 @@ class ExamProfile:
     topic_trend: dict[str, float] = field(default_factory=dict)
     format_trend: dict[str, float] = field(default_factory=dict)
 
+    @property
+    def window(self) -> int:
+        """Quantas edições contam na presença (até 10)."""
+        return min(10, len(self.years)) or 10
+
     def pareto(self, share: float = 0.6) -> tuple[int, int, float]:
         """(n assuntos que somam `share` das questões classificadas, total de
         assuntos que aparecem, fatia exata alcançada)."""
@@ -431,6 +436,8 @@ def save_goal(
     for key in _GOAL_FIELDS:
         if key in values:
             setattr(goal, key, values[key])
+    course = session.get(SisuCourse, goal.course_id) if goal.course_id else None
+    goal.exam = (course.exam if course and course.exam else None) or "enem"
     if goal.exam_date is None:
         goal.exam_date = default_exam_date(now)
     goal.updated_at = now
@@ -562,13 +569,24 @@ def _candidates(
 ) -> list[ExamQuestion]:
     other_lang = "espanhol" if goal.language == "ingles" else "ingles"
     stmt = select(ExamQuestion).where(
-        ExamQuestion.exam == goal.exam,
+        ExamQuestion.exam.in_(exams_for(goal)),
         ExamQuestion.active.is_(True),
         (ExamQuestion.language.is_(None)) | (ExamQuestion.language != other_lang),
     )
     for key, value in where.items():
         stmt = stmt.where(getattr(ExamQuestion, key) == value)
     return [q for q in session.execute(stmt).scalars() if q.id not in exclude]
+
+
+def exams_for(goal: StudyGoal) -> list[str]:
+    """De onde saem as questões: a prova do objetivo e, se ela não for o
+    Enem, o Enem para completar."""
+    return [goal.exam] if goal.exam == "enem" else [goal.exam, "enem"]
+
+
+def _own(goal: StudyGoal, q: ExamQuestion) -> float:
+    """Questão da prova do próprio objetivo pesa mais que a do Enem."""
+    return 4.0 if goal.exam != "enem" and q.exam == goal.exam else 1.0
 
 
 def _pick(rng: random.Random, pool: list[ExamQuestion], k: int, weight) -> list[ExamQuestion]:
@@ -592,11 +610,11 @@ def _plan_questions(
     max_year = max(profile.years) if profile.years else 2023
 
     def weight(q: ExamQuestion) -> float:
-        freq = profile.topic_presence.get(q.topic or "", 5) / 10
+        freq = profile.topic_presence.get(q.topic or "", 5) / profile.window
         t = perf["topic"].get(q.topic or "") or Tally()
         weak = 1.0 + (1 - t.smoothed()) if t.n else 1.2
         recency = 1.0 + max(0, 8 - (max_year - q.year)) / 8
-        return (0.4 + freq) * weak * recency
+        return (0.4 + freq) * weak * recency * _own(goal, q)
 
     picked: list[ExamQuestion] = []
     reasons: dict[str, str] = {}
@@ -636,7 +654,7 @@ def topic_availability(session: Session, goal: StudyGoal) -> dict[str, dict[str,
     other_lang = "espanhol" if goal.language == "ingles" else "ingles"
     rows = session.execute(
         select(ExamQuestion.id, ExamQuestion.topic).where(
-            ExamQuestion.exam == goal.exam,
+            ExamQuestion.exam.in_(exams_for(goal)),
             ExamQuestion.active.is_(True),
             ExamQuestion.topic.is_not(None),
             (ExamQuestion.language.is_(None)) | (ExamQuestion.language != other_lang),
@@ -722,7 +740,7 @@ def suggest(
     _, topic, presence, t, a, behind = best
     subject = taxonomy.topic_subject(topic)
     known = f"você acerta {round(t.acc * 100)}%" if t.n else "você ainda não treinou"
-    why = f"Cai em {presence} das últimas 10 provas · {known}."
+    why = f"Cai em {presence} das últimas {profile.window} provas · {known}."
     if behind > 0.08 and week_total >= 10:
         why += f" {taxonomy.subject_name(subject)} ficou para trás nesta semana."
     return {
@@ -737,6 +755,7 @@ def suggest(
         "available": a["available"],
         "count": min(per_day(goal), a["available"]),
         "why": why,
+        "editions": profile.window,
     }
 
 
@@ -769,7 +788,7 @@ def _topic_questions(
     max_year = max((q.year for q in fresh), default=2023)
 
     def recency(q: ExamQuestion) -> float:
-        return 1.0 + max(0, 8 - (max_year - q.year)) / 8
+        return (1.0 + max(0, 8 - (max_year - q.year)) / 8) * _own(goal, q)
 
     room = count // 3 if fresh else count
     take_wrong = _pick(rng, wrong, min(len(wrong), room), lambda q: 1.0)
@@ -958,7 +977,8 @@ def session_attempts(session: Session, study: StudySession) -> dict[str, Questio
 
 def session_reason(session: Session, study: StudySession) -> str:
     """A frase de "por que esta sessão", a partir do que ela tem."""
-    profile = exam_profile(session)
+    goal = session.get(StudyGoal, study.goal_id)
+    profile = exam_profile(session, goal.exam if goal else "enem")
     questions = [session.get(ExamQuestion, qid) for qid in study.question_ids]
     topics = Counter(q.topic for q in questions if q and q.topic)
     retry = sum(1 for r in study.reasons.values() if r == "retry")
@@ -968,7 +988,7 @@ def session_reason(session: Session, study: StudySession) -> str:
     parts = []
     if ranked:
         names = [taxonomy.topic_name(t) or t for t in ranked]
-        always = all(profile.topic_presence.get(t, 0) >= 9 for t in ranked)
+        always = all(profile.topic_presence.get(t, 0) >= profile.window - 1 for t in ranked)
         how = "caem em quase toda prova" if always else "caem com frequência"
         parts.append(f"{' e '.join(names)} {how}.")
     else:
@@ -1003,7 +1023,8 @@ def card_for(q: ExamQuestion) -> tuple[str, str]:
     if q.card_front and q.card_back:
         return _clip(q.card_front, FRONT_MAX_GRAPHEMES), _clip(q.card_back, BACK_MAX_GRAPHEMES)
     stem = _plain(q.stem) or _plain(q.context) or "questão"
-    front = _clip(f"Enem {q.year}, questão {q.number}: {stem}", FRONT_MAX_GRAPHEMES)
+    label = taxonomy.source_label(q.exam, q.year, q.number, q.id).replace(" · ", ", ")
+    front = _clip(f"{label}: {stem}", FRONT_MAX_GRAPHEMES)
     alt = next((a for a in q.alternatives if a["letter"] == q.answer), {})
     answer = alt.get("text") or "(alternativa em imagem)"
     back_text = f"{q.answer}) {answer}"

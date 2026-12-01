@@ -880,6 +880,9 @@ class SisuCourse(Base):
     # de corte na escala do Enem.
     admission: Mapped[str] = mapped_column(String(20), nullable=False, default="sisu")
     admission_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # A prova própria do curso, quando há questões dela no banco ("psum").
+    # O objetivo passa a usar essa prova e completa com o Enem.
+    exam: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     __table_args__ = (Index("ix_sisu_courses_state", "state", "institution_short"),)
 

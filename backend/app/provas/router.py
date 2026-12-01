@@ -138,6 +138,7 @@ class GoalPatch(BaseModel):
 class GoalOut(BaseModel):
     id: str
     exam: str
+    exam_name: str = "Enem"
     course: CourseOut | None
     second_course: CourseOut | None
     modality: str
@@ -167,6 +168,7 @@ def _goal_out(session, goal: StudyGoal) -> GoalOut:
     return GoalOut(
         id=goal.id,
         exam=goal.exam,
+        exam_name=taxonomy.EXAMS.get(goal.exam, goal.exam),
         course=_course(service.course_of(session, goal)),
         second_course=_course(
             session.get(SisuCourse, goal.second_course_id) if goal.second_course_id else None
@@ -287,12 +289,12 @@ def _focus(session, goal: StudyGoal, perf, k: int = 4) -> list[FocusTopic]:
         scored.append((weight, topic, presence, t))
     out = []
     for _, topic, presence, t in sorted(scored, reverse=True)[:k]:
-        if presence >= 9:
+        if presence >= profile.window - 1:
             why = "Cai em quase toda prova"
         elif t.n:
             why = f"Você acerta {round(t.acc * 100)}%"
         else:
-            why = f"Caiu em {presence} das últimas 10 provas"
+            why = f"Caiu em {presence} das últimas {profile.window} provas"
         out.append(
             FocusTopic(
                 topic=topic,
@@ -388,6 +390,7 @@ class SuggestionOut(BaseModel):
     available: int
     count: int
     why: str
+    editions: int = 10
 
 
 class WeekDay(BaseModel):
@@ -552,7 +555,8 @@ def home(user_id: CurrentUser, session: DbSession) -> HomeResponse:
         error_cards=error_cards,
         questions_available=session.execute(
             select(func.count()).where(
-                ExamQuestion.exam == goal.exam, ExamQuestion.active.is_(True)
+                ExamQuestion.exam.in_(service.exams_for(goal)),
+                ExamQuestion.active.is_(True),
             )
         ).scalar_one(),
     )
@@ -590,6 +594,8 @@ class QuestionOut(BaseModel):
     topic: str | None
     topic_name: str | None
     topic_presence: int | None
+    editions: int = 10
+    source_label: str = ""
     context: str | None
     stem: str | None
     alternatives: list[AlternativeOut]
@@ -640,6 +646,8 @@ def _question_out(
         topic=q.topic,
         topic_name=taxonomy.topic_name(q.topic),
         topic_presence=profile.topic_presence.get(q.topic) if q.topic else None,
+        editions=profile.window,
+        source_label=taxonomy.source_label(q.exam, q.year, q.number, q.id),
         context=q.context,
         stem=q.stem,
         alternatives=[AlternativeOut(**a) for a in q.alternatives],
@@ -934,6 +942,8 @@ class TrendItem(BaseModel):
 
 class ProfileResponse(BaseModel):
     exam: str
+    exam_name: str = "Enem"
+    window: int = 10
     first_year: int | None
     last_year: int | None
     editions: int
@@ -992,6 +1002,8 @@ def profile(user_id: CurrentUser, session: DbSession) -> ProfileResponse:
     ]
     return ProfileResponse(
         exam=exam,
+        exam_name=taxonomy.EXAMS.get(exam, exam),
+        window=p.window,
         first_year=p.years[0] if p.years else None,
         last_year=p.years[-1] if p.years else None,
         editions=len(p.years),
@@ -1134,6 +1146,8 @@ class AreaChoice(BaseModel):
 
 class TopicsResponse(BaseModel):
     areas: list[AreaChoice]
+    editions: int = 10
+    exam_name: str = "Enem"
     # Falso enquanto as questões ainda não têm assunto: a escolha fica vazia.
     ready: bool
 
@@ -1172,4 +1186,9 @@ def topics(user_id: CurrentUser, session: DbSession) -> TopicsResponse:
                 subjects.append(SubjectChoice(subject=subject, name=s_name, topics=items))
         if subjects:
             areas.append(AreaChoice(area=area, name=taxonomy.AREAS[area], subjects=subjects))
-    return TopicsResponse(areas=areas, ready=bool(areas))
+    return TopicsResponse(
+        areas=areas,
+        ready=bool(areas),
+        editions=profile.window,
+        exam_name=taxonomy.EXAMS.get(goal.exam, goal.exam),
+    )

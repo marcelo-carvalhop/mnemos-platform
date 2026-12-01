@@ -191,12 +191,14 @@ EXTRA_COURSES: list[dict] = [
         "cutoffs": {},
         "cutoffs_detail": [],
         "admission": "vestibular",
+        "exam": "psum",
         "admission_note": (
             "Vestibular próprio da Unit (PSUM), não usa o Sisu. A 1ª fase é uma prova "
             "objetiva de 5 alternativas nas 4 áreas do Enem, com pesos Natureza 4, "
             "Linguagens 2, Humanas 1 e Matemática 1 — é para ela que o plano treina. "
-            "A 2ª fase (5 questões discursivas de Natureza e redação) fica fora do "
-            "Mnemos por enquanto."
+            "As questões são das provas anteriores do PSUM, com o gabarito oficial, "
+            "completadas por questões do Enem. A 2ª fase (5 questões discursivas de "
+            "Natureza e redação) fica fora do Mnemos por enquanto."
         ),
     },
 ]
@@ -212,6 +214,26 @@ def import_extra(session: Session) -> int:
         )
         rows.append(row)
     return upsert_courses(session, rows)
+
+
+def import_prepared(session: Session, rows: list[dict]) -> int:
+    """Questões já montadas e classificadas fora daqui (o PSUM da Unit, lido
+    dos cadernos): grava tudo, inclusive a classificação."""
+    now = datetime.now(UTC)
+    for r in rows:
+        r.setdefault("imported_at", now)
+        r.setdefault("classified_at", now)
+    groups: dict[tuple, list[dict]] = {}
+    for r in rows:
+        groups.setdefault(tuple(sorted(r)), []).append(r)
+    for chunk in groups.values():
+        stmt = pg_insert(ExamQuestion).values(chunk)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["id"], set_={k: stmt.excluded[k] for k in chunk[0] if k != "id"}
+        )
+        session.execute(stmt)
+    session.flush()
+    return len(rows)
 
 
 def upsert_courses(session: Session, courses: list[dict]) -> int:

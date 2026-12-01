@@ -211,8 +211,7 @@ import {
             <div class="why">
               <p>{{ reasonText(q) }}</p>
               <p class="muted tiny">
-                Enem {{ q.year }} · questão {{ q.number
-                }}{{ q.origin === 'official' ? ', da prova oficial' : '' }}.
+                {{ q.source_label }}{{ q.origin === 'official' ? ', da prova oficial' : '' }}.
               </p>
             </div>
           }
@@ -634,7 +633,7 @@ export class ProvasSession {
     return {
       kind: 'card',
       cardId: q.id,
-      deck: `Enem ${q.year} · ${q.area_name}`,
+      deck: `${q.source_label} · ${q.area_name}`,
       question: `${context}\n\n${q.stem ?? ''}\n\n${alts}`.trim().slice(0, 1900),
       answer: at
         ? `Gabarito: ${at.answer}. ${at.choice ? `A pessoa marcou ${at.choice}.` : 'A pessoa deixou em branco.'} ${at.explanation ?? ''}`.slice(
@@ -686,7 +685,7 @@ export class ProvasSession {
     else if (q.reason === 'diagnostic')
       parts.push('Faz parte do diagnóstico: três questões de cada área.');
     if (q.topic_name && q.topic_presence) {
-      parts.push(`${q.topic_name} caiu em ${q.topic_presence} das últimas 10 provas.`);
+      parts.push(`${q.topic_name} caiu em ${q.topic_presence} das últimas ${q.editions} provas.`);
     }
     if (q.reason === 'plan' && !parts.length)
       parts.push('Escolhida pelo seu plano: o que mais cai e onde você mais erra.');

@@ -125,6 +125,19 @@ TOPICS: dict[str, tuple[str, str]] = {
     "espanhol-leitura": ("espanhol", "Leitura em espanhol"),
 }
 
+# As provas com questões no banco.
+EXAMS: dict[str, str] = {"enem": "Enem", "psum": "Unit Medicina"}
+
+
+def source_label(exam: str, year: int, number: int, qid: str = "") -> str:
+    """'Enem 2023 · questão 140' ou 'Unit Medicina 2024.2 · questão 12'."""
+    if exam == "psum":
+        parts = qid.split("-")
+        sem = parts[3] if len(parts) > 3 and parts[3].isdigit() else "1"
+        return f"Unit Medicina {year}.{sem} · questão {number}"
+    return f"{EXAMS.get(exam, exam.title())} {year} · questão {number}"
+
+
 # Como a questão cobra. Uma questão pode ter mais de um.
 FORMATS: dict[str, str] = {
     "dia-a-dia": "Situação do dia a dia",

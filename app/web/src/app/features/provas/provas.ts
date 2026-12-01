@@ -20,7 +20,8 @@ import { ProvasApi, type Home, plural } from './provas-api';
           <div class="sec tight">
             <h1 class="t big">Provas</h1>
             <p class="muted lead">
-              Enem · {{ courseLine() }} · faltam {{ plural(h.days_left, 'dia', 'dias') }}
+              {{ h.goal.exam_name }} · {{ courseLine() }} · faltam
+              {{ plural(h.days_left, 'dia', 'dias') }}
             </p>
           </div>
           <a class="gear" routerLink="/provas/ajustes" aria-label="Ajustes do módulo">
@@ -146,7 +147,10 @@ import { ProvasApi, type Home, plural } from './provas-api';
 
         <nav class="tile rows" aria-label="Mais do módulo">
           <a class="row" routerLink="/provas/raio-x">
-            <span><b>Raio-x do Enem</b><small>O que mais cai e como cobra</small></span>
+            <span
+              ><b>Raio-x · {{ h.goal.exam_name }}</b
+              ><small>O que mais cai e como cobra</small></span
+            >
             <span class="chev" aria-hidden="true">›</span>
           </a>
           @if (h.error_cards > 0) {
