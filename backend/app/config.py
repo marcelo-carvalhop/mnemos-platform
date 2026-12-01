@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     # §11.7 — server and worker only. Never the client, never an image layer.
     anthropic_api_key: str = ""
 
+    # Provas: as imagens das questões (gráficos, mapas, alternativas em
+    # figura) ficam num volume que o Caddy serve em /media. A importação
+    # escreve aqui; o app só lê pela URL.
+    media_dir: str = "/srv/media"
+    media_url_prefix: str = "/media"
+
     # §8.2 — signs access tokens. The development fallback keeps
     # `docker compose up` working from a fresh clone; production refuses to
     # start with it (see validate()). At least 32 bytes, per RFC 7518 §3.2 for

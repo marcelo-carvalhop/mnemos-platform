@@ -775,3 +775,224 @@ class AdminEvent(Base):
         Index("ix_admin_events_at", "at"),
         Index("ix_admin_events_target", "target_id", "at"),
     )
+
+
+# ---------------------------------------------------------------------------
+# Provas (Enem por enquanto). Conteúdo é global (sem user_id): as questões e o
+# catálogo de cursos do Sisu. O que é da pessoa — objetivo, sessões, respostas,
+# estimativas — tem user_id e fica só no servidor (não entra na sincronia).
+#
+# Pensado para a comparação com quem tem a mesma meta, que vem depois: o
+# objetivo aponta para um curso do catálogo (não texto livre), toda resposta é
+# uma linha com a questão e a hora, e a estimativa é guardada por dia. Assim a
+# "turma" é um GROUP BY em (curso, modalidade), sem migração nova.
+# ---------------------------------------------------------------------------
+
+
+class ExamQuestion(Base):
+    """Uma questão objetiva. Só dois formatos: múltipla escolha e certo/errado.
+
+    `id` é estável e legível ("enem-2023-140"): aparece no card criado a partir
+    do erro e nos dados de quem respondeu.
+    """
+
+    __tablename__ = "exam_questions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    exam: Mapped[str] = mapped_column(String(20), nullable=False)
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    # "multiple_choice" | "true_false" — nunca discursiva.
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="multiple_choice")
+    # "official" (da prova) | "similar" (criada a partir de oficiais, revisada).
+    origin: Mapped[str] = mapped_column(String(20), nullable=False, default="official")
+    based_on: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+
+    area: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Só nas de língua estrangeira: "ingles" | "espanhol".
+    language: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    topic: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    formats: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+
+    context: Mapped[str | None] = mapped_column(Text, nullable=True)
+    stem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # [{"letter": "A", "text": str | None, "image": str | None}]
+    alternatives: Mapped[list] = mapped_column(JSONB, nullable=False)
+    answer: Mapped[str] = mapped_column(String(2), nullable=False)
+
+    explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    trap: Mapped[str | None] = mapped_column(Text, nullable=True)
+    card_front: Mapped[str | None] = mapped_column(Text, nullable=True)
+    card_back: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Parâmetros da TRI (3PL) dos microdados do Inep, quando importados. Sem
+    # eles a nota é uma estimativa pelo acerto; com eles, pela TRI.
+    irt_a: Mapped[float | None] = mapped_column(Float, nullable=True)
+    irt_b: Mapped[float | None] = mapped_column(Float, nullable=True)
+    irt_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    # Anulada pelo Inep, quebrada na importação ou reprovada na revisão: fica
+    # no banco (respostas antigas apontam para ela) mas não é sorteada.
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    source: Mapped[str] = mapped_column(String(40), nullable=False)
+    classified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        Index("ix_exam_questions_pick", "exam", "area", "subject", "topic"),
+        Index("ix_exam_questions_year", "exam", "year", "number"),
+    )
+
+
+class SisuCourse(Base):
+    """Um curso no Sisu, com pesos e notas de corte da última edição importada.
+
+    `id` é nosso e estável entre edições (sigla, campus, curso, grau, turno);
+    `sisu_code` é o código da oferta, que o MEC troca a cada edição.
+    """
+
+    __tablename__ = "sisu_courses"
+
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    sisu_year: Mapped[int] = mapped_column(Integer, nullable=False)
+    sisu_code: Mapped[str] = mapped_column(String(20), nullable=False)
+    institution: Mapped[str] = mapped_column(String(200), nullable=False)
+    institution_short: Mapped[str] = mapped_column(String(40), nullable=False)
+    campus: Mapped[str] = mapped_column(String(200), nullable=False)
+    city: Mapped[str] = mapped_column(String(120), nullable=False)
+    state: Mapped[str] = mapped_column(String(2), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    degree: Mapped[str] = mapped_column(String(40), nullable=False)
+    shift: Mapped[str] = mapped_column(String(40), nullable=False)
+    seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # {"natureza": 1.0, "humanas": 1.0, "linguagens": 1.0, "matematica": 1.0, "redacao": 1.0}
+    weights: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    minimums: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    # {"ampla": 730.74, "cotas": 650.1} — "cotas" é a menor entre as cotas da
+    # Lei 12.711; a lista completa fica em `cutoffs_detail`.
+    cutoffs: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    cutoffs_detail: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    # Sem acento e em minúsculas, para a busca por palavras.
+    search: Mapped[str] = mapped_column(Text, nullable=False)
+
+    __table_args__ = (Index("ix_sisu_courses_state", "state", "institution_short"),)
+
+
+class StudyGoal(Base):
+    """O objetivo de alguém: prova, curso e rotina.
+
+    Uma pessoa pode ter mais de um no futuro (a tabela não impede); hoje o app
+    usa o mais recente não arquivado.
+    """
+
+    __tablename__ = "study_goals"
+
+    id: Mapped[str] = mapped_column(_ID, primary_key=True)
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), nullable=False)
+    exam: Mapped[str] = mapped_column(String(20), nullable=False, default="enem")
+    course_id: Mapped[str | None] = mapped_column(
+        String(160), ForeignKey("sisu_courses.id"), nullable=True
+    )
+    second_course_id: Mapped[str | None] = mapped_column(
+        String(160), ForeignKey("sisu_courses.id"), nullable=True
+    )
+    # "ampla" | "cotas"
+    modality: Mapped[str] = mapped_column(String(10), nullable=False, default="ampla")
+    exam_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+    hours_per_week: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=6)
+    # Segunda = 0 … domingo = 6.
+    days: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    language: Mapped[str] = mapped_column(String(10), nullable=False, default="ingles")
+    prior_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # "diagnostic" | "self" | "basic"
+    start_mode: Mapped[str] = mapped_column(String(12), nullable=False, default="diagnostic")
+    # {"matematica": "fraco" | "ok" | "forte", ...} quando start_mode = "self".
+    self_levels: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    essay_estimate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # {"fisica": 1.4, ...}: multiplica o peso sugerido de cada matéria.
+    weight_overrides: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    errors_to_cards: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    reminder: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    errors_deck_id: Mapped[str | None] = mapped_column(_ID, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("ix_study_goals_user", "user_id", "created_at"),
+        # A turma de quem tem a mesma meta (comparação, depois).
+        Index("ix_study_goals_cohort", "exam", "course_id", "modality"),
+    )
+
+
+class StudySession(Base):
+    """Questões escolhidas de uma vez (a sessão do dia, o diagnóstico, um
+    treino de assunto). A ordem é a de `question_ids`."""
+
+    __tablename__ = "study_sessions"
+
+    id: Mapped[str] = mapped_column(_ID, primary_key=True)
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[str] = mapped_column(_ID, ForeignKey("study_goals.id"), nullable=False)
+    # "daily" | "diagnostic" | "topic" | "retry"
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    topic: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    question_ids: Mapped[list] = mapped_column(JSONB, nullable=False)
+    # Por que cada questão entrou: {"enem-2023-140": "retry" | "plan" | ...}
+    reasons: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    estimate_before: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    __table_args__ = (Index("ix_study_sessions_user_day", "user_id", "day"),)
+
+
+class QuestionAttempt(Base):
+    """Uma resposta. Só se acrescenta: é o dado bruto de tudo — desempenho,
+    plano, estimativa e, depois, a comparação entre pessoas e a dificuldade
+    real de cada questão."""
+
+    __tablename__ = "question_attempts"
+
+    id: Mapped[str] = mapped_column(_ID, primary_key=True)
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[str] = mapped_column(_ID, ForeignKey("study_goals.id"), nullable=False)
+    session_id: Mapped[str | None] = mapped_column(
+        _ID, ForeignKey("study_sessions.id"), nullable=True
+    )
+    question_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("exam_questions.id"), nullable=False
+    )
+    # A letra marcada; "C"/"E" no certo/errado; null = em branco.
+    choice: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    elapsed_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    answered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    card_id: Mapped[str | None] = mapped_column(_ID, nullable=True)
+
+    __table_args__ = (
+        Index("ix_question_attempts_user", "user_id", "answered_at"),
+        Index("ix_question_attempts_question", "question_id", "answered_at"),
+        Index("ix_question_attempts_session", "session_id"),
+    )
+
+
+class GoalEstimate(Base):
+    """A nota estimada de um objetivo, uma linha por dia (a última do dia
+    vale). Guarda a série do gráfico e é a base da comparação na turma."""
+
+    __tablename__ = "goal_estimates"
+
+    goal_id: Mapped[str] = mapped_column(_ID, ForeignKey("study_goals.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    user_id: Mapped[str] = mapped_column(_ID, ForeignKey("users.id"), nullable=False)
+    # {"matematica": 712.0, ...}; áreas sem respostas suficientes ficam de fora.
+    areas: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    weighted: Mapped[float | None] = mapped_column(Float, nullable=True)
+    answered: Mapped[int] = mapped_column(Integer, nullable=False)
+    # "accuracy" (pelo acerto) | "irt" (pela TRI, quando houver parâmetros).
+    method: Mapped[str] = mapped_column(String(12), nullable=False, default="accuracy")

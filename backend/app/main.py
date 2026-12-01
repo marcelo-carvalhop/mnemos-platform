@@ -20,6 +20,7 @@ from app.credits.router import router as credits_router
 from app.db import check_connection
 from app.generation.router import router as generation_router
 from app.payments.router import router as payments_router
+from app.provas.router import router as provas_router
 from app.quota.router import router as quota_router
 from app.sync.router import router as sync_router
 from app.terminal.pairing_router import router as terminal_pairing_router
@@ -64,6 +65,7 @@ app.include_router(chat_router)
 app.include_router(waitlist_router)
 app.include_router(credits_router)
 app.include_router(payments_router)
+app.include_router(provas_router)
 app.include_router(admin_router)
 
 

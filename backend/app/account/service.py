@@ -33,14 +33,18 @@ from app.models import (
     Deck,
     Device,
     GenerationJob,
+    GoalEstimate,
     GoalHistory,
     PaymentCheckout,
     PendingCard,
     ProgressReset,
+    QuestionAttempt,
     QuotaReservation,
     QuotaUsage,
     RefreshToken,
     Review,
+    StudyGoal,
+    StudySession,
     User,
     UserSetting,
     UserSyncState,
@@ -51,6 +55,11 @@ logger = logging.getLogger(__name__)
 # Deleted in this order: children before parents, so no foreign key has to be
 # deferred and no cascade has to be trusted.
 _OWNED = (
+    # Provas: respostas e estimativas antes das sessões, sessões antes do objetivo.
+    QuestionAttempt,
+    GoalEstimate,
+    StudySession,
+    StudyGoal,
     PendingCard,
     GenerationJob,
     QuotaReservation,
@@ -101,6 +110,10 @@ def export(session: Session, user_id: str, *, now: datetime | None = None) -> di
         "progress_resets": rows(ProgressReset),
         "goal_history": rows(GoalHistory),
         "user_settings": rows(UserSetting),
+        "study_goals": rows(StudyGoal),
+        "study_sessions": rows(StudySession),
+        "question_attempts": rows(QuestionAttempt),
+        "goal_estimates": rows(GoalEstimate),
     }
 
 
