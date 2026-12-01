@@ -493,3 +493,34 @@ def test_default_exam_date_is_a_november_sunday():
 def test_sisu_courses_table_has_the_seeded_course():
     with SessionLocal() as session:
         assert session.get(SisuCourse, COURSE_ID).cutoffs["ampla"] == 730.74
+
+
+# --- cursos com vestibular próprio --------------------------------------------
+
+
+UNIT_ID = "unit-campus-farolandia-medicina-bacharelado-integral"
+
+
+def test_unit_medicine_is_in_the_catalog_with_the_psum_weights(client, headers):
+    with SessionLocal() as session:
+        importers.import_extra(session)
+        session.commit()
+    r = client.get("/v1/exams/courses", params={"q": "medicina unit aracaju"}, headers=headers)
+    (course,) = [c for c in r.json()["courses"] if c["id"] == UNIT_ID]
+    assert course["admission"] == "vestibular" and "PSUM" in course["admission_note"]
+    assert course["cutoffs"] == {}
+
+    client.put("/v1/exams/goal", json=goal_body(course_id=UNIT_ID), headers=headers)
+    plan = client.get("/v1/exams/plan", headers=headers).json()
+    by_area: dict[str, float] = {}
+    for s in plan["subjects"]:
+        by_area[s["area"]] = by_area.get(s["area"], 0) + s["share"]
+    # Natureza tem peso 4 na 1ª fase do PSUM: fica com perto de metade do plano.
+    assert by_area["natureza"] > 40
+    assert by_area["natureza"] == max(by_area.values())
+    assert plan["cutoff"] is None
+
+
+def test_zero_weight_counts_as_zero():
+    assert service._weight({"redacao": 0.0}, "redacao") == 0.0
+    assert service._weight({}, "redacao") == 1.0

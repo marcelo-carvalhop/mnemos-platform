@@ -55,8 +55,9 @@ def main(argv: list[str] | None = None) -> int:
     with SessionLocal() as session:
         if args.cmd == "sisu":
             n = importers.import_sisu(session, args.year)
+            extra = importers.import_extra(session)
             session.commit()
-            print(f"{n} cursos do Sisu {args.year}")
+            print(f"{n} cursos do Sisu {args.year} e {extra} com vestibular próprio")
         elif args.cmd == "enem":
             done = importers.import_enem(session, _years(args.years), images=not args.no_images)
             print(done)

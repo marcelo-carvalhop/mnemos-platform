@@ -61,6 +61,9 @@ class CourseOut(BaseModel):
     weights: dict[str, float]
     cutoffs: dict[str, float]
     sisu_year: int
+    # "sisu" | "vestibular"
+    admission: str = "sisu"
+    admission_note: str | None = None
 
 
 def _course(c: SisuCourse | None) -> CourseOut | None:
@@ -79,6 +82,8 @@ def _course(c: SisuCourse | None) -> CourseOut | None:
         weights={k: float(v) for k, v in (c.weights or {}).items()},
         cutoffs={k: float(v) for k, v in (c.cutoffs or {}).items()},
         sisu_year=c.sisu_year,
+        admission=c.admission or "sisu",
+        admission_note=c.admission_note,
     )
 
 

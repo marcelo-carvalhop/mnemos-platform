@@ -162,6 +162,58 @@ def parse_sisu_rows(rows: Iterable[list[str]], year: int) -> list[dict]:
     return list(courses.values())
 
 
+# Cursos que não entram pelo Sisu, com a 1ª fase objetiva parecida com o Enem
+# (por área, 5 alternativas). Os pesos vêm do edital; a 2ª fase escrita fica
+# de fora, como no resto do módulo. Revisar a cada edital novo.
+EXTRA_COURSES: list[dict] = [
+    {
+        "id": "unit-campus-farolandia-medicina-bacharelado-integral",
+        "sisu_year": 2027,
+        "sisu_code": "psum-2027-1",
+        "institution": "Universidade Tiradentes",
+        "institution_short": "Unit",
+        "campus": "Campus Farolândia",
+        "city": "Aracaju",
+        "state": "SE",
+        "name": "Medicina",
+        "degree": "Bacharelado",
+        "shift": "Integral",
+        "seats": 130,
+        # Edital do PSUM 2027.1, item 3.2.1: acertos × peso por área.
+        "weights": {
+            "natureza": 4.0,
+            "humanas": 1.0,
+            "linguagens": 2.0,
+            "matematica": 1.0,
+            "redacao": 0.0,
+        },
+        "minimums": {},
+        "cutoffs": {},
+        "cutoffs_detail": [],
+        "admission": "vestibular",
+        "admission_note": (
+            "Vestibular próprio da Unit (PSUM), não usa o Sisu. A 1ª fase é uma prova "
+            "objetiva de 5 alternativas nas 4 áreas do Enem, com pesos Natureza 4, "
+            "Linguagens 2, Humanas 1 e Matemática 1 — é para ela que o plano treina. "
+            "A 2ª fase (5 questões discursivas de Natureza e redação) fica fora do "
+            "Mnemos por enquanto."
+        ),
+    },
+]
+
+
+def import_extra(session: Session) -> int:
+    rows = []
+    for c in EXTRA_COURSES:
+        row = dict(c)
+        row["search"] = normalize(
+            f"{c['name']} {c['institution_short']} {c['institution']} {c['city']} {c['state']} "
+            f"{c['campus']} {c['degree']} {c['shift']} vestibular proprio"
+        )
+        rows.append(row)
+    return upsert_courses(session, rows)
+
+
 def upsert_courses(session: Session, courses: list[dict]) -> int:
     for start in range(0, len(courses), 500):
         chunk = courses[start : start + 500]

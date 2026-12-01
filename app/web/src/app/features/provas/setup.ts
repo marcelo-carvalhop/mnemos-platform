@@ -75,7 +75,11 @@ const MIN_BUILD_MS = 3800;
             />
             @if (course(); as c) {
               <div class="tile pad picked">
-                <p class="muted tiny">1ª opção no Sisu</p>
+                <p class="muted tiny">
+                  {{
+                    c.admission === 'sisu' ? '1ª opção no Sisu' : '1ª opção · vestibular próprio'
+                  }}
+                </p>
                 <p class="cname">{{ c.name }} · {{ c.institution_short }}</p>
                 <p class="muted">
                   {{ c.campus | titlecase }} · {{ c.city }} · {{ c.shift }}
@@ -83,6 +87,9 @@ const MIN_BUILD_MS = 3800;
                     <br />Nota de corte no Sisu {{ c.sisu_year }}: {{ cut | number: '1.0-2' }}
                   }
                 </p>
+                @if (c.admission_note) {
+                  <p class="note">{{ c.admission_note }}</p>
+                }
                 <button type="button" class="tlink small" (click)="clearCourse()">Trocar</button>
               </div>
             } @else {
@@ -92,7 +99,10 @@ const MIN_BUILD_MS = 3800;
                     <button type="button" class="row" role="option" (click)="pick(c, 'first')">
                       <span>
                         <b>{{ c.name }} · {{ c.institution_short }}</b>
-                        <small>{{ c.city }}/{{ c.state }} · {{ c.degree }} · {{ c.shift }}</small>
+                        <small
+                          >{{ c.city }}/{{ c.state }} · {{ c.degree }} · {{ c.shift
+                          }}{{ c.admission === 'sisu' ? '' : ' · vestibular próprio' }}</small
+                        >
                       </span>
                       <span class="chev" aria-hidden="true">›</span>
                     </button>
@@ -144,30 +154,32 @@ const MIN_BUILD_MS = 3800;
               }
             </section>
 
-            <section class="sec">
-              <h2 class="t">Vai concorrer por</h2>
-              <div class="pills">
-                <button
-                  type="button"
-                  class="pill"
-                  [attr.aria-pressed]="modality() === 'ampla'"
-                  (click)="modality.set('ampla')"
-                >
-                  Ampla concorrência
-                </button>
-                <button
-                  type="button"
-                  class="pill"
-                  [attr.aria-pressed]="modality() === 'cotas'"
-                  (click)="modality.set('cotas')"
-                >
-                  Cotas
-                </button>
-              </div>
-              <p class="muted">
-                Só muda a nota de corte que usamos como meta. Dá para trocar depois.
-              </p>
-            </section>
+            @if (course()?.admission === 'sisu') {
+              <section class="sec">
+                <h2 class="t">Vai concorrer por</h2>
+                <div class="pills">
+                  <button
+                    type="button"
+                    class="pill"
+                    [attr.aria-pressed]="modality() === 'ampla'"
+                    (click)="modality.set('ampla')"
+                  >
+                    Ampla concorrência
+                  </button>
+                  <button
+                    type="button"
+                    class="pill"
+                    [attr.aria-pressed]="modality() === 'cotas'"
+                    (click)="modality.set('cotas')"
+                  >
+                    Cotas
+                  </button>
+                </div>
+                <p class="muted">
+                  Só muda a nota de corte que usamos como meta. Dá para trocar depois.
+                </p>
+              </section>
+            }
           }
 
           <p class="muted small">Fuvest, Unicamp e concursos chegam depois.</p>
@@ -487,6 +499,15 @@ const MIN_BUILD_MS = 3800;
       flex-direction: column;
       gap: 6px;
       align-items: flex-start;
+    }
+    .note {
+      margin: 4px 0 2px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--mn-surface-sunken);
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--mn-text-muted);
     }
     .cname {
       margin: 0;

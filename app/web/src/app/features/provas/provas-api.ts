@@ -21,6 +21,9 @@ export interface Course {
   weights: Record<string, number>;
   cutoffs: Record<string, number>;
   sisu_year: number;
+  /** "sisu" ou "vestibular" (prova própria, como o PSUM da Unit). */
+  admission: 'sisu' | 'vestibular' | string;
+  admission_note: string | null;
 }
 
 export type Level = 'fraco' | 'ok' | 'forte';

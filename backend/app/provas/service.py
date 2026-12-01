@@ -307,7 +307,14 @@ def course_of(session: Session, goal: StudyGoal) -> SisuCourse | None:
 
 def _area_weights(course: SisuCourse | None) -> dict[str, float]:
     w = (course.weights if course else None) or {}
-    return {a: float(w.get(a) or 1.0) for a in AREAS}
+    return {a: _weight(w, a) for a in AREAS}
+
+
+def _weight(weights: dict, key: str) -> float:
+    """O peso do curso; sem o dado, 1. Peso zero vale zero (a redação de um
+    vestibular que não a soma na 1ª fase)."""
+    value = weights.get(key)
+    return 1.0 if value is None else float(value)
 
 
 _SELF = {"fraco": 1.3, "ok": 1.0, "forte": 0.75}
@@ -967,10 +974,10 @@ def estimate(session: Session, goal: StudyGoal, perf: dict | None = None) -> dic
     w = (course_of(session, goal).weights if goal.course_id else None) or {}
     weighted = None
     if len(areas) == len(AREAS):
-        num = sum(float(w.get(a) or 1.0) * s for a, s in areas.items())
-        den = sum(float(w.get(a) or 1.0) for a in areas)
+        num = sum(_weight(w, a) * s for a, s in areas.items())
+        den = sum(_weight(w, a) for a in areas)
         if goal.essay_estimate is not None:
-            wr = float(w.get("redacao") or 1.0)
+            wr = _weight(w, "redacao")
             num += wr * goal.essay_estimate
             den += wr
         weighted = round(num / den, 0) if den else None

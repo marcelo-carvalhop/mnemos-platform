@@ -875,6 +875,11 @@ class SisuCourse(Base):
     cutoffs_detail: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     # Sem acento e em minúsculas, para a busca por palavras.
     search: Mapped[str] = mapped_column(Text, nullable=False)
+    # "sisu" | "vestibular" (prova própria da instituição, como o PSUM da Unit).
+    # Num vestibular próprio os pesos são os da 1ª fase objetiva e não há nota
+    # de corte na escala do Enem.
+    admission: Mapped[str] = mapped_column(String(20), nullable=False, default="sisu")
+    admission_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (Index("ix_sisu_courses_state", "state", "institution_short"),)
 
