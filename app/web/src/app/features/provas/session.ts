@@ -125,7 +125,7 @@ import {
               @for (e of r.errors; track e.attempt_id) {
                 <div class="row">
                   <span>
-                    <b [class.gone]="!cardOf(e.attempt_id, e.card_id)">{{ e.idea }}</b>
+                    <b [class.gone]="cardsOn() && !cardOf(e.attempt_id, e.card_id)">{{ e.idea }}</b>
                     <small>{{ e.source }}</small>
                   </span>
                   <button
@@ -139,9 +139,11 @@ import {
                 </div>
               }
             </div>
-            <p class="muted">
-              Os cards voltam na revisão de Hoje, no dia certo, em "Erros · Enem".
-            </p>
+            @if (cardsOn()) {
+              <p class="muted">
+                Os cards voltam na revisão de Hoje, no dia certo, em "Erros · Enem".
+              </p>
+            }
           </section>
         }
         @if (r.next; as n) {
@@ -161,12 +163,7 @@ import {
         }
         <div class="foot focus">
           <a class="btn" routerLink="/provas">Concluir</a>
-          <div class="under">
-            <a class="tlink quiet" routerLink="/provas/escolher">Escolher outro assunto</a>
-            @if (r.errors.length) {
-              <span class="muted tiny">Os erros voltam numa próxima sessão</span>
-            }
-          </div>
+          <a class="tlink center" routerLink="/provas/escolher">Escolher outro assunto</a>
         </div>
       </div>
     } @else if (session(); as s) {

@@ -97,62 +97,43 @@ const COUNTS = [5, 10, 20];
       }
 
       @if (catalog()?.ready) {
-        <section class="sec">
-          <h2 class="t">Quantas questões?</h2>
-          <div class="pills">
-            @for (n of counts; track n) {
-              <button
-                type="button"
-                class="pill"
-                [attr.aria-pressed]="count() === n"
-                (click)="count.set(n)"
-              >
-                {{ n }}
-              </button>
-            }
-          </div>
-        </section>
-        <section class="sec">
-          <div class="toggle">
-            <span>
-              <b>Incluir as que errei</b>
-              <small>Até um terço da sessão, para ver se ficou.</small>
-            </span>
-            <button
-              type="button"
-              class="sw"
-              role="switch"
-              aria-label="Incluir as que errei"
-              [attr.aria-checked]="wrong()"
-              (click)="wrong.set(!wrong())"
-            >
-              <i></i>
-            </button>
-          </div>
-          <div class="pills">
-            <button
-              type="button"
-              class="pill"
-              [attr.aria-pressed]="order() === 'mixed'"
-              (click)="order.set('mixed')"
-            >
-              Misturadas
-            </button>
-            <button
-              type="button"
-              class="pill"
-              [attr.aria-pressed]="order() === 'recent'"
-              (click)="order.set('recent')"
-            >
-              Provas mais recentes primeiro
-            </button>
-          </div>
-        </section>
-
         @if (failure()) {
           <p class="error" role="alert">{{ failure() }}</p>
         }
         <div class="foot">
+          @if (picked().size) {
+            <div class="opts-row" role="group" aria-label="Opções da sessão">
+              <span class="muted small">Questões</span>
+              @for (n of counts; track n) {
+                <button
+                  type="button"
+                  class="mini"
+                  [attr.aria-pressed]="count() === n"
+                  (click)="count.set(n)"
+                >
+                  {{ n }}
+                </button>
+              }
+              <span class="gap"></span>
+              <button
+                type="button"
+                class="mini"
+                [attr.aria-pressed]="wrong()"
+                (click)="wrong.set(!wrong())"
+                title="Até um terço da sessão, para ver se ficou"
+              >
+                + erradas
+              </button>
+              <button
+                type="button"
+                class="mini"
+                [attr.aria-pressed]="order() === 'recent'"
+                (click)="order.set(order() === 'recent' ? 'mixed' : 'recent')"
+              >
+                Recentes primeiro
+              </button>
+            </div>
+          }
           <button type="button" class="btn" [disabled]="!picked().size || busy()" (click)="start()">
             {{ busy() ? 'Montando…' : cta() }}
           </button>
@@ -238,6 +219,32 @@ const COUNTS = [5, 10, 20];
     }
     .row.pick[aria-checked='true'] {
       background: var(--pv-pick);
+    }
+    .opts-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .opts-row .gap {
+      flex: 1;
+    }
+    .mini {
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--mn-line);
+      background: var(--mn-surface-raised);
+      color: var(--mn-text);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .mini[aria-pressed='true'] {
+      border-color: var(--mn-highlight);
+      background: var(--pv-pick);
+      color: var(--pv-tone-ink);
+      font-weight: 500;
     }
     .toggle {
       display: flex;
