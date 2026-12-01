@@ -53,55 +53,15 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
       </a>
 
       <div class="pitch-body">
-        <p class="eyebrow">Repetição espaçada</p>
         <p class="claim">
           O que você aprendeu,<br /><span class="quiet">de volta na hora certa.</span>
         </p>
-
-        <div class="sample" aria-hidden="true">
-          <div class="sample-head">
-            <span>Geografia</span>
-            <span>2 / 12</span>
-          </div>
-          <p class="sample-front">Por que existem as estações do ano?</p>
-          <div class="sample-grades">
-            <span class="again">Errei</span><span class="hard">Difícil</span
-            ><span class="good">Bom</span><span class="easy">Fácil</span>
-          </div>
-        </div>
-
-        <ol>
-          <li>
-            <span class="n">01</span>
-            <span
-              ><strong>Cards curtos, uma ideia cada.</strong> Escritos por você ou propostos pela
-              IA, sempre com a sua aprovação.</span
-            >
-          </li>
-          <li>
-            <span class="n">02</span>
-            <span
-              ><strong>Um histórico só.</strong> Navegador, celular e terminal e-ink com o mesmo
-              cronograma.</span
-            >
-          </li>
-          <li>
-            <span class="n">03</span>
-            <span
-              ><strong>Uma métrica: memória.</strong> Quanto tempo o que você sabe fica de pé sem
-              precisar de revisão.</span
-            >
-          </li>
-        </ol>
+        <ul class="perks">
+          <li>Grátis para começar, sem cartão</li>
+          <li>A IA escreve os cards, você aprova cada um</li>
+          <li>No computador e no celular, com o mesmo histórico</li>
+        </ul>
       </div>
-
-      <p class="fine">
-        {{
-          inviteRequired()
-            ? 'No beta, quem entra com convite usa o Mnemos com IA, sem pagar.'
-            : 'O plano grátis não pede cartão. Assine só se precisar de mais.'
-        }}
-      </p>
     </aside>
 
     <main class="panel">
@@ -131,8 +91,19 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
         </section>
       } @else {
         <form (submit)="submit($event)">
-          <p class="kicker">{{ creating() ? 'Nova conta' : 'Sua conta' }}</p>
-          <h1>{{ creating() ? 'Criar conta' : 'Entrar' }}</h1>
+          <h1>{{ creating() ? 'Criar sua conta' : 'Entrar' }}</h1>
+          <p class="lede">
+            {{
+              creating()
+                ? inviteRequired()
+                  ? 'Use o código de convite que você recebeu.'
+                  : googleOnly()
+                    ? 'Um clique com sua conta Google, sem senha nova.'
+                    : 'Estude no computador e no celular com o mesmo histórico.'
+                : 'Continue de onde parou, em qualquer aparelho.'
+            }}
+          </p>
+
           @if (chosen(); as plan) {
             <p class="chosen">
               <span
@@ -145,124 +116,113 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
               }}</span>
             </p>
           }
-          <p class="lede">
-            {{
-              creating()
-                ? inviteRequired()
-                  ? 'Use o código de convite que você recebeu.'
-                  : googleOnly()
-                    ? 'Crie sua conta com o Google. É um clique, sem senha nova.'
-                    : 'Estude no navegador com o mesmo histórico do celular e do terminal.'
-                : 'Continue de onde parou, em qualquer aparelho.'
-            }}
-          </p>
 
-          @if (googleClientId()) {
-            <div class="google-slot" #googleButton aria-label="Continuar com Google"></div>
-            @if (!googleOnly()) {
-              <p class="or"><span>ou com e-mail</span></p>
-            }
-          }
-
-          @if (creating() && inviteRequired()) {
-            <label>
-              <span>{{
-                inviteRequired() ? 'Código de convite' : 'Código de convite (opcional)'
-              }}</span>
-              <input
-                type="text"
-                name="invite"
-                autocomplete="off"
-                autocapitalize="none"
-                spellcheck="false"
-                [required]="inviteRequired()"
-                [(ngModel)]="invite"
-                [disabled]="busy()"
-              />
-            </label>
-          }
-
-          @if (!googleOnly()) {
-            <label>
-              <span>E-mail</span>
-              <input
-                type="email"
-                name="email"
-                autocomplete="email"
-                required
-                [(ngModel)]="email"
-                [disabled]="busy()"
-              />
-            </label>
-
-            <label>
-              <span>Senha</span>
-              <input
-                type="password"
-                name="password"
-                [attr.autocomplete]="creating() ? 'new-password' : 'current-password'"
-                required
-                minlength="8"
-                [(ngModel)]="password"
-                [disabled]="busy()"
-              />
-              @if (creating()) {
-                <small>Ao menos 8 caracteres.</small>
-              } @else {
-                <a
-                  class="forgot"
-                  routerLink="/esqueci-senha"
-                  [queryParams]="email().includes('@') ? { email: email().trim() } : {}"
-                  >Esqueci minha senha</a
-                >
-              }
-            </label>
-          }
-
-          <!-- Convite opcional (cadastro aberto): um link discreto, que vira campo. -->
-          @if (creating() && !inviteRequired()) {
-            @if (showInvite()) {
+          <div class="box">
+            @if (creating() && inviteRequired()) {
               <label>
-                <span>{{
-                  inviteRequired() ? 'Código de convite' : 'Código de convite (opcional)'
-                }}</span>
+                <span>Código de convite</span>
                 <input
                   type="text"
                   name="invite"
                   autocomplete="off"
                   autocapitalize="none"
                   spellcheck="false"
-                  [required]="inviteRequired()"
+                  required
                   [(ngModel)]="invite"
                   [disabled]="busy()"
                 />
               </label>
-            } @else {
-              <button type="button" class="invite-link" (click)="showInvite.set(true)">
-                Tem um código de convite?
+            }
+
+            @if (googleClientId()) {
+              <div class="google-slot" #googleButton aria-label="Continuar com Google"></div>
+              @if (!googleOnly()) {
+                <p class="or"><span>ou com e-mail</span></p>
+              }
+            }
+
+            @if (!googleOnly()) {
+              <label>
+                <span>E-mail</span>
+                <input
+                  type="email"
+                  name="email"
+                  autocomplete="email"
+                  required
+                  [(ngModel)]="email"
+                  [disabled]="busy()"
+                />
+              </label>
+
+              <label>
+                <span>Senha</span>
+                <input
+                  type="password"
+                  name="password"
+                  [attr.autocomplete]="creating() ? 'new-password' : 'current-password'"
+                  required
+                  minlength="8"
+                  [(ngModel)]="password"
+                  [disabled]="busy()"
+                />
+                @if (creating()) {
+                  <small>Ao menos 8 caracteres.</small>
+                } @else {
+                  <a
+                    class="forgot"
+                    routerLink="/esqueci-senha"
+                    [queryParams]="email().includes('@') ? { email: email().trim() } : {}"
+                    >Esqueci minha senha</a
+                  >
+                }
+              </label>
+            }
+
+            @if (problem(); as message) {
+              <p class="problem" role="alert">
+                {{ message }}
+                @if (unconfirmed()) {
+                  <button type="button" class="inline" (click)="resend()" [disabled]="busy()">
+                    Mandar o link de novo
+                  </button>
+                }
+              </p>
+            }
+            @if (notice(); as message) {
+              <p class="notice" role="status">{{ message }}</p>
+            }
+
+            @if (!googleOnly()) {
+              <button class="primary" type="submit" [disabled]="!valid() || busy()">
+                {{ busy() ? 'Um momento…' : creating() ? 'Criar conta' : 'Entrar' }}
               </button>
             }
-          }
 
-          @if (problem(); as message) {
-            <p class="problem" role="alert">
-              {{ message }}
-              @if (unconfirmed()) {
-                <button type="button" class="inline" (click)="resend()" [disabled]="busy()">
-                  Mandar o link de novo
-                </button>
-              }
-            </p>
-          }
-          @if (notice(); as message) {
-            <p class="notice" role="status">{{ message }}</p>
-          }
-
-          @if (!googleOnly()) {
-            <button class="primary" type="submit" [disabled]="!valid() || busy()">
-              {{ busy() ? 'Um momento…' : creating() ? 'Criar conta' : 'Entrar' }}
-            </button>
-          }
+            <!-- Convite opcional (cadastro aberto): uma linha à parte, que vira campo. -->
+            @if (creating() && !inviteRequired()) {
+              <div class="invite-row">
+                @if (showInvite()) {
+                  <label>
+                    <span>Código de convite (opcional)</span>
+                    <input
+                      type="text"
+                      name="invite"
+                      autocomplete="off"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      [(ngModel)]="invite"
+                      [disabled]="busy()"
+                    />
+                  </label>
+                } @else {
+                  <span>Recebeu um código de convite?</span>
+                  <button type="button" class="link" (click)="showInvite.set(true)">
+                    Adicionar
+                  </button>
+                }
+              </div>
+            }
+          </div>
 
           @if (creating()) {
             <p class="consent">
@@ -279,10 +239,16 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
                   ? 'Recebeu um convite?'
                   : 'Ainda não tem conta?'
             }}
-            <button type="button" (click)="toggle()">
+            <button type="button" class="link" (click)="toggle()">
               {{ creating() ? 'Entrar' : 'Criar uma conta' }}
             </button>
           </p>
+
+          <ul class="perks mobile-only">
+            <li>Grátis para começar, sem cartão</li>
+            <li>A IA escreve os cards, você aprova cada um</li>
+            <li>No computador e no celular, com o mesmo histórico</li>
+          </ul>
         </form>
       }
     </main>

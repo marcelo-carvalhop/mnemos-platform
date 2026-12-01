@@ -1,41 +1,30 @@
-/* Desktop: tela dividida. À esquerda a promessa do produto, à direita o
- * formulário com largura de formulário de verdade (400 px), centrado na
- * vertical. Antes era a coluna do celular solta no meio de 1440 px: o grid
- * com `place-items: center` encolhia o form até ~210 px e o `margin-top`
- * de 12vh empurrava tudo para baixo da marca.
+/* Entrar e criar conta.
  *
- * Abaixo de 900 px a promessa some (a landing já a contou) e fica só a
- * marca no topo e o formulário em largura cheia. */
+ * Computador: tela dividida. À esquerda a promessa, num painel claro (sem
+ * bloco escuro); à direita o formulário, com largura de formulário (400 px)
+ * e centrado na vertical.
+ *
+ * Celular: a marca no topo, o formulário, e as três vantagens embaixo para a
+ * tela não ficar vazia.
+ *
+ * O formulário tem um ritmo só: o que se toca (Google, campos, botão, convite)
+ * fica numa caixa com o mesmo espaço entre tudo (`gap`), em vez de margens
+ * soltas que deixavam o convite colado no botão do Google. */
 :host {
   display: grid;
   grid-template-columns: minmax(380px, 5fr) 6fr;
   min-height: 100dvh;
+  background: var(--mn-surface);
+  color: var(--mn-text);
 }
 
-/* A promessa num painel marinho, como a seção escura da landing. As cores
- * são as "sobre o herói" e não as da tela: o painel é escuro nos dois temas. */
 .pitch {
-  position: relative;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 48px;
   padding: 40px 56px;
-  background: var(--mn-hero-ink);
-  color: var(--mn-text-on-hero);
-}
-.pitch::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(-62deg, rgba(47, 91, 166, 0.55) 1%, rgba(15, 28, 61, 0) 60%),
-    linear-gradient(rgba(250, 251, 252, 0.05) 1px, transparent 1px) 0 0 / 56px 56px,
-    linear-gradient(90deg, rgba(250, 251, 252, 0.05) 1px, transparent 1px) 0 0 / 56px 56px;
-}
-.pitch > * {
-  position: relative;
+  background: var(--mn-surface-sunken);
+  border-right: 1px solid var(--mn-line);
 }
 
 .brand {
@@ -57,115 +46,43 @@
 
 .pitch-body {
   margin: auto 0;
-  max-width: 460px;
-}
-.eyebrow {
-  margin: 0 0 18px;
-  font-family: var(--mn-font-mono);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--mn-text-on-hero-muted);
+  max-width: 440px;
 }
 .claim {
-  margin: 0 0 36px;
+  margin: 0 0 32px;
   font-family: var(--mn-font-display);
   font-size: clamp(30px, 3vw, 40px);
-  line-height: 1.06;
-  font-weight: 500;
-  letter-spacing: -0.035em;
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 .claim .quiet {
-  color: #9baec0;
+  color: var(--mn-text-faint);
 }
 
-/* Um card de verdade, no formato que o app mostra. Valores fixos do tema
- * claro, e não tokens: o card de exemplo é claro também no tema escuro. */
-.sample {
-  margin: 0 0 40px;
-  padding: 20px 22px 18px;
-  border-radius: var(--mn-radius-lg);
-  background: #fafbfc;
-  color: #0f1c3d;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
-}
-.sample-head {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  font-family: var(--mn-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #53687b;
-}
-.sample-front {
-  margin: 0 0 18px;
-  font-family: var(--mn-font-content);
-  font-size: 19px;
-  line-height: 1.38;
-}
-.sample-grades {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: center;
-}
-.sample-grades span {
-  padding: 8px 0;
-  border-radius: var(--mn-radius);
-}
-.sample-grades .again {
-  background: #fcf3ef;
-  color: #a2432a;
-}
-.sample-grades .hard {
-  background: #f5f7f9;
-  color: #39445f;
-}
-.sample-grades .good {
-  background: #eef7f2;
-  color: #2e6b50;
-}
-.sample-grades .easy {
-  background: #eff3fa;
-  color: #2f5ba6;
-}
-
-.pitch ol {
+.perks {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid rgba(250, 251, 252, 0.14);
-}
-.pitch li {
   display: flex;
-  gap: 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid rgba(250, 251, 252, 0.14);
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--mn-text-on-hero-muted);
+  flex-direction: column;
+  gap: 12px;
 }
-.pitch li .n {
+.perks li {
+  display: flex;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--mn-text-muted);
+}
+.perks li::before {
+  content: '✓';
   flex: none;
-  padding-top: 2px;
-  font-family: var(--mn-font-mono);
-  font-size: 11.5px;
-  color: #9baec0;
+  color: var(--mn-highlight);
+  font-weight: 600;
 }
-.pitch li strong {
-  color: var(--mn-text-on-hero);
-  font-weight: 500;
-}
-
-.fine {
-  margin: 0;
-  font-family: var(--mn-font-mono);
-  font-size: 11.5px;
-  color: #9baec0;
+.mobile-only {
+  display: none;
 }
 
 .panel {
@@ -174,34 +91,77 @@
   padding: 40px 24px;
 }
 
-form {
+form,
+.sent {
   width: 100%;
   max-width: 400px;
 }
 
-.kicker {
-  margin: 0 0 14px;
-  font-family: var(--mn-font-mono);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--mn-highlight);
-}
 h1 {
-  font-size: 40px;
-  line-height: 1.05;
-  margin-bottom: 12px;
+  margin: 0 0 8px;
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 .lede {
-  margin: 0 0 30px;
+  margin: 0 0 24px;
   font-size: 15px;
   line-height: 1.55;
   color: var(--mn-text-muted);
 }
 
+.chosen {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--mn-highlight-soft);
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.chosen-next {
+  font-size: 13px;
+  color: var(--mn-text-muted);
+}
+
+/* A caixa: tudo que se toca, com o mesmo espaço entre cada coisa. */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--mn-line);
+  border-radius: 16px;
+  background: var(--mn-surface-raised);
+}
+
+/* O botão é do próprio Google (um iframe de altura fixa): a caixa só
+ * reserva a altura dele e o centraliza. */
+.google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--mn-text-faint);
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--mn-line);
+}
+
 label {
   display: block;
-  margin-bottom: 18px;
 }
 label > span {
   display: block;
@@ -211,12 +171,13 @@ label > span {
 }
 input {
   width: 100%;
+  box-sizing: border-box;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   padding: 12px 14px;
   border: 1px solid var(--mn-line);
   border-radius: var(--mn-radius);
-  background: var(--mn-surface-raised);
+  background: var(--mn-surface);
   color: var(--mn-text);
 }
 input:focus {
@@ -225,20 +186,33 @@ input:focus {
 small {
   display: block;
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--mn-text-muted);
+}
+.forgot {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mn-highlight);
+  text-decoration: none;
+}
+.forgot:hover {
+  text-decoration: underline;
 }
 
 .primary {
   width: 100%;
-  margin-top: 6px;
-  padding: 14px;
+  min-height: 48px;
+  padding: 0 16px;
   background: var(--mn-accent);
   color: var(--mn-text-on-accent);
   border: 0;
   border-radius: var(--mn-radius-pill);
+  font: inherit;
   font-size: 15.5px;
   font-weight: 600;
+  cursor: pointer;
 }
 .primary:hover:not(:disabled) {
   background: var(--mn-accent-hover);
@@ -249,76 +223,64 @@ small {
   color: color-mix(in srgb, var(--mn-text-on-accent) 60%, transparent);
 }
 
-.switch {
-  margin: 22px 0 0;
-  text-align: center;
-  font-size: 14px;
+/* O convite opcional: uma linha à parte, separada por um fio. */
+.invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mn-line);
+  font-size: 13.5px;
   color: var(--mn-text-muted);
 }
+.invite-row label {
+  flex: 1 1 100%;
+}
+
+.link,
 .switch button {
   border: 0;
   background: none;
-  padding: 0;
+  padding: 4px 0;
   font: inherit;
   font-weight: 600;
   color: var(--mn-highlight);
   cursor: pointer;
 }
+.link:hover,
+.switch button:hover {
+  text-decoration: underline;
+}
+
+.consent {
+  margin: 16px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--mn-text-faint);
+}
+.consent a {
+  color: var(--mn-highlight);
+}
+
+.switch {
+  margin: 24px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--mn-line);
+  text-align: center;
+  font-size: 14.5px;
+  color: var(--mn-text-muted);
+}
 
 .problem {
-  margin: 0 0 16px;
+  margin: 0;
   padding: 11px 14px;
   background: var(--mn-again-bg);
   color: var(--mn-again);
   border-radius: var(--mn-radius);
   font-size: 13.5px;
-}
-
-@media (max-width: 899px) {
-  :host {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-  .pitch {
-    padding: 20px 20px;
-    background: none;
-    color: var(--mn-text);
-  }
-  .pitch::before {
-    display: none;
-  }
-  .pitch-body,
-  .fine {
-    display: none;
-  }
-  .panel {
-    place-items: start center;
-    padding: 24px 20px 40px;
-  }
-}
-
-/* Depois de criar a conta: o painel vira "confira seu e-mail". */
-.sent {
-  width: 100%;
-  max-width: 400px;
-}
-.sent strong {
-  color: var(--mn-text);
-  word-break: break-all;
-}
-.hint {
-  margin: -14px 0 24px;
-  font-size: 13.5px;
-  color: var(--mn-text-faint);
-}
-.notice {
-  margin: 0 0 16px;
-  padding: 11px 14px;
-  background: var(--mn-surface-sunken);
-  color: var(--mn-text-muted);
-  border-radius: var(--mn-radius);
-  font-size: 13.5px;
-  line-height: 1.5;
 }
 .problem .inline {
   display: block;
@@ -332,87 +294,64 @@ small {
   text-decoration: underline;
   cursor: pointer;
 }
-
-.consent {
-  margin: 14px 0 0;
-  font-size: 12.5px;
+.notice {
+  margin: 0;
+  padding: 11px 14px;
+  background: var(--mn-surface-sunken);
+  color: var(--mn-text-muted);
+  border-radius: var(--mn-radius);
+  font-size: 13.5px;
   line-height: 1.5;
-  text-align: center;
-  color: var(--mn-text-faint);
 }
-.consent a {
+
+/* Depois de criar a conta: o painel vira "confira seu e-mail". */
+.kicker {
+  margin: 0 0 14px;
+  font-family: var(--mn-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--mn-highlight);
 }
-
-.forgot {
-  display: inline-block;
-  margin-top: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--mn-highlight);
-  text-decoration: none;
-}
-.forgot:hover {
-  text-decoration: underline;
-}
-
-.chosen {
-  margin: 0 0 4px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--mn-highlight-soft);
+.sent strong {
   color: var(--mn-text);
-  font-size: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  word-break: break-all;
 }
-.chosen-next {
-  font-size: 13px;
-  color: var(--mn-text-muted);
+.sent .notice {
+  margin-bottom: 16px;
 }
-
-.invite-link {
-  align-self: flex-start;
-  margin: -4px 0 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--mn-text-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.invite-link:hover {
-  color: var(--mn-text);
-}
-
-.google-slot {
-  display: flex;
-  justify-content: center;
-  min-height: 48px;
-  box-sizing: border-box;
-  /* Mesmo espaço (~32 px) entre o texto, o botão, a linha e o E-mail. */
-  padding-top: 4px;
-}
-.or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  /* O botão do Google fica a 32 px do texto de cima; a linha do divisor
-   * (no meio desta caixa de ~18 px) fica à mesma distância embaixo dele. */
-  margin: 21px 0 24px;
-  line-height: 18px;
-  font-size: 12.5px;
+.hint {
+  margin: -10px 0 24px;
+  font-size: 13.5px;
   color: var(--mn-text-faint);
 }
-.or::before,
-.or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--mn-line);
+
+@media (max-width: 899px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .pitch {
+    padding: 16px 20px;
+    background: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--mn-line);
+  }
+  .pitch-body {
+    display: none;
+  }
+  .panel {
+    place-items: start center;
+    padding: 28px 20px 40px;
+  }
+  h1 {
+    font-size: 30px;
+  }
+  .mobile-only {
+    display: flex;
+    margin-top: 32px;
+  }
+  .mobile-only li {
+    font-size: 14px;
+  }
 }
