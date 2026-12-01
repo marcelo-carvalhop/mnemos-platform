@@ -32,11 +32,10 @@ import { OpenGenerations } from '../create/open-generations';
         <p class="eyebrow mn-mono">{{ today() }}</p>
         <h1>Hoje</h1>
       </div>
+      <!-- A IA ao lado do título só no computador: no celular ela vive dentro do
+           estudo, junto do card, e aqui só competia com "Estudar agora". -->
       <div class="actions">
         <app-chat-panel [context]="chatContext()" label="Tirar dúvidas com IA" />
-        @if (sync.settled() && due().length > 0) {
-          <a class="primary" routerLink="/estudar"> Estudar agora </a>
-        }
       </div>
     </header>
 
@@ -86,9 +85,15 @@ import { OpenGenerations } from '../create/open-generations';
             </div>
             <p class="legend">
               @for (row of byDeck(); track row.deck.id) {
-                <span>{{ row.deck.name }} {{ row.count }}</span>
+                <span
+                  ><i aria-hidden="true" [class.second]="!$first"></i>{{ row.deck.name }}
+                  <b>{{ row.count }}</b></span
+                >
               }
             </p>
+            <!-- A ação mora no bloco que diz o que fazer: um botão só, no lugar
+                 onde a pessoa já está olhando. -->
+            <a class="cta" routerLink="/estudar">Estudar agora</a>
           } @else if (hasCards()) {
             <p class="eyebrow mn-mono">Nada vencendo</p>
             <p class="figure"><span class="n">0</span><span class="unit">cards para hoje</span></p>
@@ -153,19 +158,20 @@ import { OpenGenerations } from '../create/open-generations';
           @if (byDeck().length > 0) {
             <ul class="decks">
               @for (row of byDeck(); track row.deck.id) {
+                <!-- A linha inteira estuda aquele baralho; antes eram um selo
+                     "12 hoje" e um botão "Estudar" dizendo a mesma coisa. -->
                 <li>
-                  <span class="rule" aria-hidden="true"></span>
-                  <span class="who">
-                    <span class="name">{{ row.deck.name }}</span>
-                    <span class="meta">
-                      {{ plural(store.cardsOfDeck(row.deck.id).length, 'card', 'cards') }} ·
-                      {{ plural(store.matureCount(row.deck.id), 'maduro', 'maduros') }}
+                  <a routerLink="/estudar" [queryParams]="{ baralho: row.deck.id }">
+                    <i class="mark" aria-hidden="true" [class.second]="!$first"></i>
+                    <span class="who">
+                      <span class="name">{{ row.deck.name }}</span>
+                      <span class="meta">
+                        {{ plural(store.cardsOfDeck(row.deck.id).length, 'card', 'cards') }} ·
+                        {{ plural(store.matureCount(row.deck.id), 'maduro', 'maduros') }}
+                      </span>
                     </span>
-                  </span>
-                  <span class="badge">{{ row.count }} hoje</span>
-                  <a class="ghost" routerLink="/estudar" [queryParams]="{ baralho: row.deck.id }"
-                    >Estudar</a
-                  >
+                    <span class="ghost">Estudar {{ row.count }}</span>
+                  </a>
                 </li>
               }
             </ul>

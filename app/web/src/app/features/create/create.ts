@@ -270,6 +270,19 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
         <p class="foot">
           {{ ready() ? costLine() : missing() }}
         </p>
+
+        <!-- No celular a coluna da prévia não cabe ao lado; um exemplo só, que
+             abre quando a pessoa quer, no lugar de uma coluna inteira embaixo. -->
+        <details class="example">
+          <summary>Ver um exemplo de card</summary>
+          <div class="example-card">
+            <p class="front">{{ samples[0].front }}</p>
+            <p class="back">{{ samples[0].back }}</p>
+            <p class="note">
+              Uma ideia por card. Você aprova um por um antes de entrar no baralho.
+            </p>
+          </div>
+        </details>
       </div>
 
       <!-- A coluna da direita mostra o formato antes de gastar a geração:
