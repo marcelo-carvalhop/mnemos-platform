@@ -1006,7 +1006,7 @@ def profile(user_id: CurrentUser, session: DbSession) -> ProfileResponse:
         window=p.window,
         first_year=p.years[0] if p.years else None,
         last_year=p.years[-1] if p.years else None,
-        editions=len(p.years),
+        editions=len(p.editions or p.years),
         questions=p.total,
         classified=p.classified,
         pareto_topics=n,

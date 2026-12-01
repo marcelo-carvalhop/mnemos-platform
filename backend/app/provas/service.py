@@ -130,6 +130,8 @@ class ExamProfile:
     topic_presence: dict[str, int]
     format_count: dict[str, int]
     classified: int
+    # Edições ("2023" no Enem; "2023-1", "2023-2" no PSUM), em ordem.
+    editions: list = field(default_factory=list)
     # Variação da fatia do assunto/formato: últimas 3 edições contra as anteriores.
     topic_trend: dict[str, float] = field(default_factory=dict)
     format_trend: dict[str, float] = field(default_factory=dict)
@@ -137,7 +139,7 @@ class ExamProfile:
     @property
     def window(self) -> int:
         """Quantas edições contam na presença (até 10)."""
-        return min(10, len(self.years)) or 10
+        return min(10, len(self.editions or self.years)) or 10
 
     def pareto(self, share: float = 0.6) -> tuple[int, int, float]:
         """(n assuntos que somam `share` das questões classificadas, total de
@@ -154,6 +156,16 @@ class ExamProfile:
         return len(ordered), len(ordered), 1.0
 
 
+def edition(exam: str, qid: str, year: int) -> str:
+    """A edição de uma questão: o ano no Enem; ano e semestre no PSUM
+    (o id é "unit-psum-2024-2-12")."""
+    if exam == "psum":
+        parts = qid.split("-")
+        if len(parts) > 3 and parts[3].isdigit():
+            return f"{year}-{parts[3]}"
+    return str(year)
+
+
 _PROFILE_CACHE: dict[str, tuple[float, ExamProfile]] = {}
 _PROFILE_TTL = 600.0
 
@@ -165,6 +177,7 @@ def exam_profile(session: Session, exam: str = "enem", *, fresh: bool = False) -
 
     rows = session.execute(
         select(
+            ExamQuestion.id,
             ExamQuestion.year,
             ExamQuestion.area,
             ExamQuestion.subject,
@@ -178,8 +191,9 @@ def exam_profile(session: Session, exam: str = "enem", *, fresh: bool = False) -
         )
     ).all()
     years = sorted({r.year for r in rows})
-    recent = set(years[-10:])
-    last3 = set(years[-3:])
+    eds = sorted({edition(exam, r.id, r.year) for r in rows})
+    recent = set(eds[-10:])
+    last3 = set(eds[-3:])
     area, subject, topic, fmt = Counter(), Counter(), Counter(), Counter()
     presence: dict[str, set[int]] = defaultdict(set)
     t_recent, t_old, f_recent, f_old = Counter(), Counter(), Counter(), Counter()
@@ -193,14 +207,15 @@ def exam_profile(session: Session, exam: str = "enem", *, fresh: bool = False) -
         area[r.area] += 1
         if r.subject:
             subject[r.subject] += 1
-        is_recent = r.year in last3
+        ed = edition(exam, r.id, r.year)
+        is_recent = ed in last3
         n_recent += is_recent
         n_old += not is_recent
         if r.topic:
             classified += 1
             topic[r.topic] += 1
-            if r.year in recent:
-                presence[r.topic].add(r.year)
+            if ed in recent:
+                presence[r.topic].add(ed)
             (t_recent if is_recent else t_old)[r.topic] += 1
         for f in r.formats or []:
             fmt[f] += 1
@@ -217,6 +232,7 @@ def exam_profile(session: Session, exam: str = "enem", *, fresh: bool = False) -
     profile = ExamProfile(
         total=sum(area.values()),
         years=years,
+        editions=eds,
         area_count=dict(area),
         subject_count=dict(subject),
         topic_count=dict(topic),

@@ -713,3 +713,8 @@ def test_source_label():
         taxonomy.source_label("psum", 2026, 7, "unit-psum-2026-1-7")
         == "Unit Medicina 2026.1 · questão 7"
     )
+
+
+def test_psum_editions_count_semesters():
+    assert service.edition("psum", "unit-psum-2024-2-12", 2024) == "2024-2"
+    assert service.edition("enem", "enem-2023-140", 2023) == "2023"
