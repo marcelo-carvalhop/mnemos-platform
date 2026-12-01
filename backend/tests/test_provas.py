@@ -369,13 +369,14 @@ def test_daily_session_skips_answered_and_brings_back_old_errors(client, headers
             service.answer(session, user_id, uid(), first.id, qid, "C", 1000, now=three_days_ago)
         session.commit()
 
-        daily = service.start_session(session, goal, "daily", now=now, seed=2)
-        assert len(daily.question_ids) == service.per_day(goal)
-        assert daily.reasons[wrong_id] == "retry"
-        others = [q for q in daily.question_ids if q != wrong_id]
+        # A misturada (como na prova) traz de volta o erro antigo.
+        mixed = service.start_session(session, goal, "mixed", now=now, seed=2)
+        assert len(mixed.question_ids) == service.per_day(goal)
+        assert mixed.reasons[wrong_id] == "retry"
+        others = [q for q in mixed.question_ids if q != wrong_id]
         assert not set(others) & set(first.question_ids)
-        # A mesma sessão volta enquanto não termina.
-        assert service.start_session(session, goal, "daily", now=now).id == daily.id
+        # A mesma sessão do dia volta enquanto não termina.
+        assert service.start_session(session, goal, "daily", now=now).id == mixed.id
         session.commit()
 
 
@@ -524,3 +525,111 @@ def test_unit_medicine_is_in_the_catalog_with_the_psum_weights(client, headers):
 def test_zero_weight_counts_as_zero():
     assert service._weight({"redacao": 0.0}, "redacao") == 0.0
     assert service._weight({}, "redacao") == 1.0
+
+
+# --- estudar um assunto escolhido ---------------------------------------------
+
+
+def test_daily_session_is_one_topic(client, headers):
+    client.put("/v1/exams/goal", json=goal_body(start_mode="basic"), headers=headers)
+    home = client.get("/v1/exams/home", headers=headers).json()
+    sug = home["suggestion"]
+    assert sug and sug["topic"] in taxonomy.TOPICS and sug["count"] >= 3
+    assert home["today"]["topic"] == sug["topic"]
+    s = client.post("/v1/exams/sessions", json={"kind": "daily"}, headers=headers).json()
+    assert {q["topic"] for q in s["questions"]} == {sug["topic"]}
+    # Enquanto não termina, a mesma sessão volta.
+    again = client.post("/v1/exams/sessions", json={"kind": "daily"}, headers=headers).json()
+    assert again["id"] == s["id"]
+
+
+def test_custom_session_by_chosen_topics(client, headers):
+    client.put("/v1/exams/goal", json=goal_body(start_mode="basic"), headers=headers)
+    catalog = client.get("/v1/exams/topics", headers=headers).json()
+    assert catalog["ready"] is True
+    natureza = next(a for a in catalog["areas"] if a["area"] == "natureza")
+    bio = next(s for s in natureza["subjects"] if s["subject"] == "biologia")
+    assert bio["topics"][0]["topic"] == "ecologia" and bio["topics"][0]["available"] == 10
+
+    body = {"kind": "custom", "topics": ["ecologia", "eletricidade"], "count": 5, "order": "recent"}
+    s = client.post("/v1/exams/sessions", json=body, headers=headers).json()
+    assert s["total"] == 5
+    assert {q["topic"] for q in s["questions"]} <= {"ecologia", "eletricidade"}
+    years = [q["year"] for q in s["questions"]]
+    assert years == sorted(years, reverse=True)
+
+    first = s["questions"][0]
+    client.post(
+        f"/v1/exams/sessions/{s['id']}/answers",
+        json={"question_id": first["id"], "choice": "A"},
+        headers=headers,
+    )
+    for q in s["questions"][1:]:
+        client.post(
+            f"/v1/exams/sessions/{s['id']}/answers",
+            json={"question_id": q["id"], "choice": "C"},
+            headers=headers,
+        )
+    result = client.post(f"/v1/exams/sessions/{s['id']}/finish", headers=headers).json()
+    progress = {t["topic"]: t for t in result["topics"]}
+    assert sum(t["total"] for t in progress.values()) == 5
+    assert all(t["before"] is None for t in progress.values())
+    # A próxima sugestão evita o que acabou de estudar.
+    assert result["next"] is None or result["next"]["topic"] not in progress
+
+    # Pedindo de novo com as erradas, a errada volta.
+    s2 = client.post(
+        "/v1/exams/sessions",
+        json={"kind": "custom", "topics": [first["topic"]], "count": 10, "include_wrong": True},
+        headers=headers,
+    ).json()
+    assert first["id"] in [q["id"] for q in s2["questions"]]
+    assert next(q for q in s2["questions"] if q["id"] == first["id"])["reason"] == "retry"
+
+
+def test_custom_session_rejects_unknown_topics(client, headers):
+    client.put("/v1/exams/goal", json=goal_body(), headers=headers)
+    r = client.post(
+        "/v1/exams/sessions", json={"kind": "custom", "topics": ["inventado"]}, headers=headers
+    )
+    assert r.status_code == 422
+
+
+def test_classify_apply_file(tmp_path):
+    import json as _json
+
+    from app.provas import classify
+
+    with SessionLocal() as session:
+        q = importers.parse_enem_question(raw_question(2018, 77, "ciencias-natureza"))
+        importers.upsert_questions(session, [q])
+        session.commit()
+        f = tmp_path / "r.json"
+        f.write_text(
+            _json.dumps(
+                {
+                    "results": [
+                        {
+                            "id": "enem-2018-77",
+                            "subject": "biologia",
+                            "topic": "evolucao",
+                            "formats": ["dia-a-dia"],
+                            "explanation": "x",
+                            "trap": "B: y",
+                            "card_front": "f",
+                            "card_back": "b",
+                            "valid": True,
+                            "issue": "",
+                        },
+                        {"id": "nao-existe"},
+                    ]
+                }
+            )
+        )
+        stats = classify.apply_file(session, str(f))
+        assert stats == {"ok": 1, "missing": 1, "flagged": 0}
+        stored = session.get(ExamQuestion, "enem-2018-77")
+        assert stored.topic == "evolucao" and stored.classified_at is not None
+        session.delete(stored)
+        session.commit()
+    service.clear_profile_cache()

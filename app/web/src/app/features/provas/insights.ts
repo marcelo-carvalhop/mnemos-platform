@@ -4,20 +4,11 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../core/api';
 import { type ExamProfile, ProvasApi, type Readiness } from './provas-api';
 
-async function startTopic(api: ProvasApi, router: Router, topic: string): Promise<string | null> {
-  try {
-    const s = await api.startSession('topic', topic);
-    void router.navigate(['/provas/sessao', s.id]);
-    return null;
-  } catch (error) {
-    if (error instanceof ApiError && error.detail === 'goal_missing') {
-      void router.navigateByUrl('/provas/comecar');
-      return null;
-    }
-    return error instanceof ApiError && error.detail === 'no_questions'
-      ? 'Você já respondeu todas deste assunto. Novas chegam em breve.'
-      : 'Não deu para montar o treino agora.';
-  }
+/** "Treinar" leva para a escolha com o assunto já marcado: a pessoa decide
+ * quantas questões e se as erradas entram. */
+async function startTopic(_api: ProvasApi, router: Router, topic: string): Promise<string | null> {
+  void router.navigate(['/provas/escolher'], { queryParams: { assunto: topic } });
+  return null;
 }
 
 /** O raio-x do Enem: o que mais cai, o que sempre volta e como cobra. */

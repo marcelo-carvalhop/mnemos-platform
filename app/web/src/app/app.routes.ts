@@ -78,6 +78,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/provas/setup').then((m) => m.ProvasSetup),
       },
       {
+        path: 'provas/escolher',
+        loadComponent: () => import('./features/provas/choose').then((m) => m.ProvasChoose),
+      },
+      {
         path: 'provas/sessao/:sessionId',
         loadComponent: () => import('./features/provas/session').then((m) => m.ProvasSession),
       },

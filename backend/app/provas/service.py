@@ -623,12 +623,213 @@ def _plan_questions(
     return picked, reasons
 
 
+def _monday(now: datetime) -> datetime:
+    d = today(now)
+    start = d - timedelta(days=d.weekday())
+    return datetime(start.year, start.month, start.day, tzinfo=TZ)
+
+
+def topic_availability(session: Session, goal: StudyGoal) -> dict[str, dict[str, int]]:
+    """Por assunto: quantas questões existem (na língua da pessoa) e quantas ela
+    ainda não respondeu."""
+    answered = _answered_ids(session, goal)
+    other_lang = "espanhol" if goal.language == "ingles" else "ingles"
+    rows = session.execute(
+        select(ExamQuestion.id, ExamQuestion.topic).where(
+            ExamQuestion.exam == goal.exam,
+            ExamQuestion.active.is_(True),
+            ExamQuestion.topic.is_not(None),
+            (ExamQuestion.language.is_(None)) | (ExamQuestion.language != other_lang),
+        )
+    ).all()
+    out: dict[str, dict[str, int]] = {}
+    for r in rows:
+        slot = out.setdefault(r.topic, {"total": 0, "available": 0})
+        slot["total"] += 1
+        slot["available"] += r.id not in answered
+    return out
+
+
+def _recent_topics(session: Session, goal: StudyGoal, now: datetime, days: int = 2) -> set[str]:
+    rows = session.execute(
+        select(ExamQuestion.topic)
+        .join(QuestionAttempt, QuestionAttempt.question_id == ExamQuestion.id)
+        .where(
+            QuestionAttempt.goal_id == goal.id,
+            QuestionAttempt.answered_at >= now - timedelta(days=days),
+            ExamQuestion.topic.is_not(None),
+        )
+    ).scalars()
+    return set(rows)
+
+
+def _week_subjects(session: Session, goal: StudyGoal, now: datetime) -> Counter:
+    rows = session.execute(
+        select(ExamQuestion.subject)
+        .join(QuestionAttempt, QuestionAttempt.question_id == ExamQuestion.id)
+        .where(
+            QuestionAttempt.goal_id == goal.id,
+            QuestionAttempt.answered_at >= _monday(now),
+            ExamQuestion.subject.is_not(None),
+        )
+    ).scalars()
+    return Counter(rows)
+
+
+def suggest(
+    session: Session,
+    goal: StudyGoal,
+    *,
+    now: datetime | None = None,
+    avoid: set[str] | None = None,
+    perf: dict | None = None,
+) -> dict | None:
+    """O assunto do dia: um só, para a sessão ter foco.
+
+    Pesa quanto o assunto cai, quanto a matéria vale no plano, o quanto ela
+    ficou para trás nesta semana e quanto a pessoa erra. Fica de fora o que
+    ela estudou nos últimos dois dias e o que já domina. Sem questões
+    classificadas por assunto não há sugestão, e a sessão é misturada.
+    """
+    now = now or datetime.now(UTC)
+    profile = exam_profile(session, goal.exam)
+    perf = perf if perf is not None else performance(session, goal)
+    shares = {w["subject"]: w["share"] for w in subject_weights(session, goal, perf)}
+    week = _week_subjects(session, goal, now)
+    week_total = sum(week.values())
+    avail = topic_availability(session, goal)
+    skip = _recent_topics(session, goal, now) | (avoid or set())
+
+    best = None
+    for topic, presence in profile.topic_presence.items():
+        subject = taxonomy.topic_subject(topic)
+        if subject not in shares or topic in skip:
+            continue
+        a = avail.get(topic, {"available": 0})
+        if a["available"] < 3:
+            continue
+        t = perf["topic"].get(topic) or Tally()
+        if t.n >= MASTERY_MIN and t.acc >= MASTERY_ACC:
+            continue
+        target = shares[subject] / 100
+        done = week[subject] / week_total if week_total else 0
+        behind = max(0.0, target - done)
+        score = shares[subject] * (0.3 + presence / 10) * (1.6 - t.smoothed()) * (1 + 3 * behind)
+        if best is None or score > best[0]:
+            best = (score, topic, presence, t, a, behind)
+    if best is None:
+        return None
+    _, topic, presence, t, a, behind = best
+    subject = taxonomy.topic_subject(topic)
+    known = f"você acerta {round(t.acc * 100)}%" if t.n else "você ainda não treinou"
+    why = f"Cai em {presence} das últimas 10 provas · {known}."
+    if behind > 0.08 and week_total >= 10:
+        why += f" {taxonomy.subject_name(subject)} ficou para trás nesta semana."
+    return {
+        "topic": topic,
+        "name": taxonomy.topic_name(topic),
+        "subject": subject,
+        "subject_name": taxonomy.subject_name(subject),
+        "area": taxonomy.subject_area(subject),
+        "presence": presence,
+        "accuracy": round(t.acc, 2) if t.n else None,
+        "answered": t.n,
+        "available": a["available"],
+        "count": min(per_day(goal), a["available"]),
+        "why": why,
+    }
+
+
+def _topic_questions(
+    session: Session,
+    goal: StudyGoal,
+    topics: list[str],
+    count: int,
+    *,
+    include_wrong: bool,
+    order: str,
+    rng: random.Random,
+    now: datetime,
+) -> tuple[list[str], dict[str, str]]:
+    """Questões de um ou mais assuntos: as que nunca fez e, se a pessoa quiser,
+    até um terço das que errou antes."""
+    answered = _answered_ids(session, goal)
+    fresh: list[ExamQuestion] = []
+    for topic in topics:
+        fresh += _candidates(session, goal, exclude=answered, topic=topic)
+    wrong: list[ExamQuestion] = []
+    if include_wrong:
+        pending_wrong = set(retry_pool(session, goal, now, ignore_wait=True))
+        for topic in topics:
+            wrong += [
+                q
+                for q in _candidates(session, goal, exclude=set(), topic=topic)
+                if q.id in pending_wrong
+            ]
+    max_year = max((q.year for q in fresh), default=2023)
+
+    def recency(q: ExamQuestion) -> float:
+        return 1.0 + max(0, 8 - (max_year - q.year)) / 8
+
+    room = count // 3 if fresh else count
+    take_wrong = _pick(rng, wrong, min(len(wrong), room), lambda q: 1.0)
+    take_fresh = _pick(rng, fresh, count - len(take_wrong), recency)
+    # Faltando questões novas, completa com mais das erradas.
+    if len(take_wrong) + len(take_fresh) < count:
+        rest = [q for q in wrong if q not in take_wrong]
+        take_wrong += rest[: count - len(take_wrong) - len(take_fresh)]
+    chosen = take_fresh + take_wrong
+    if order == "recent":
+        chosen.sort(key=lambda q: (-q.year, q.number))
+    else:
+        rng.shuffle(chosen)
+    wrong_ids = {q.id for q in take_wrong}
+    reasons = {q.id: ("retry" if q.id in wrong_ids else "topic") for q in chosen}
+    return [q.id for q in chosen], reasons
+
+
+def topic_accuracy(
+    session: Session, goal: StudyGoal, topics: list[str], *, before: datetime | None = None
+) -> dict[str, Tally]:
+    """Acerto por assunto pela última resposta de cada questão (antes de
+    `before`, se dado)."""
+    where = [QuestionAttempt.goal_id == goal.id]
+    if before is not None:
+        where.append(QuestionAttempt.answered_at < before)
+    latest = (
+        select(
+            QuestionAttempt.question_id,
+            QuestionAttempt.correct,
+            func.row_number()
+            .over(
+                partition_by=QuestionAttempt.question_id,
+                order_by=QuestionAttempt.answered_at.desc(),
+            )
+            .label("rn"),
+        )
+        .where(*where)
+        .subquery()
+    )
+    rows = session.execute(
+        select(ExamQuestion.topic, latest.c.correct)
+        .join(latest, latest.c.question_id == ExamQuestion.id)
+        .where(latest.c.rn == 1, ExamQuestion.topic.in_(topics))
+    ).all()
+    out: dict[str, Tally] = defaultdict(Tally)
+    for r in rows:
+        out[r.topic].n += 1
+        out[r.topic].correct += bool(r.correct)
+    return out
+
+
 def open_today(session: Session, goal: StudyGoal, now: datetime) -> StudySession | None:
+    """A sessão do dia (a sugerida, ou a misturada quando ainda não há
+    assuntos para sugerir)."""
     return session.execute(
         select(StudySession)
         .where(
             StudySession.goal_id == goal.id,
-            StudySession.kind == "daily",
+            StudySession.kind.in_(("daily", "mixed")),
             StudySession.day == today(now),
         )
         .order_by(StudySession.created_at.desc())
@@ -642,9 +843,16 @@ def start_session(
     kind: str,
     *,
     topic: str | None = None,
+    topics: list[str] | None = None,
+    count: int | None = None,
+    include_wrong: bool = True,
+    order: str = "mixed",
     now: datetime | None = None,
     seed: int | None = None,
 ) -> StudySession:
+    """Tipos: "daily" (o assunto sugerido do dia), "custom" (assuntos que a
+    pessoa escolheu), "topic" (um assunto, pelo raio-x), "mixed" (todas as
+    áreas, como na prova), "diagnostic" e "retry"."""
     now = now or datetime.now(UTC)
     rng = random.Random(seed)
     if kind == "daily":
@@ -658,6 +866,35 @@ def start_session(
     reasons: dict[str, str] = {}
 
     if kind == "daily":
+        sug = suggest(session, goal, now=now)
+        if sug is None:
+            # Sem assuntos classificados ainda: a sessão do dia é misturada.
+            kind = "mixed"
+        else:
+            topic = sug["topic"]
+            ids, reasons = _topic_questions(
+                session,
+                goal,
+                [topic],
+                per_day(goal),
+                include_wrong=True,
+                order="mixed",
+                rng=rng,
+                now=now,
+            )
+    if kind in ("custom", "topic"):
+        chosen = [t for t in (topics or ([topic] if topic else [])) if t in taxonomy.TOPICS]
+        if not chosen:
+            raise ValueError("unknown topic")
+        topic = chosen[0]
+        default = TOPIC_SESSION if kind == "topic" else per_day(goal)
+        n = max(1, min(30, count or default))
+        ids, reasons = _topic_questions(
+            session, goal, chosen, n, include_wrong=include_wrong, order=order, rng=rng, now=now
+        )
+    elif kind == "daily":
+        pass
+    elif kind == "mixed":
         n = per_day(goal)
         retry = retry_pool(session, goal, now)[: max(1, n // 6)]
         for qid in retry:
@@ -678,21 +915,6 @@ def start_session(
             for q in _pick(rng, pool, DIAGNOSTIC_PER_AREA, lambda q: 1.0):
                 ids.append(q.id)
                 reasons[q.id] = "diagnostic"
-    elif kind == "topic":
-        if topic not in taxonomy.TOPICS:
-            raise ValueError("unknown topic")
-        pool = _candidates(session, goal, exclude=exclude, topic=topic)
-        if len(pool) < TOPIC_SESSION:
-            # Já respondeu quase todas do assunto: as erradas voltam.
-            wrong = set(retry_pool(session, goal, now, ignore_wait=True))
-            pool += [
-                q
-                for q in _candidates(session, goal, exclude=set(), topic=topic)
-                if q.id in wrong and q not in pool
-            ]
-        for q in _pick(rng, pool, TOPIC_SESSION, lambda q: 1.0 + (q.year - 2009) / 14):
-            ids.append(q.id)
-            reasons[q.id] = "topic"
     elif kind == "retry":
         for qid in retry_pool(session, goal, now, ignore_wait=True)[:RETRY_SESSION]:
             ids.append(qid)

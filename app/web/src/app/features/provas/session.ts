@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type { ChatContext } from '../../core/chat';
 import { ChatPanel } from '../chat/chat-panel';
 import {
@@ -69,7 +69,37 @@ import {
             questões em cada área.
           </p>
         }
-        @if (r.areas.length) {
+        @if (r.topics.length) {
+          <section class="sec">
+            <p class="eyebrow">{{ r.topics.length === 1 ? 'No assunto' : 'Nos assuntos' }}</p>
+            <div class="tile rows">
+              @for (t of r.topics; track t.topic) {
+                <div class="row">
+                  <span>
+                    <b>{{ t.name }}</b>
+                    <small>
+                      {{ t.correct }} de {{ t.total }} nesta sessão
+                      @if (t.before !== null) {
+                        · acerto {{ pct(t.before) }} → {{ pct(t.after) }}
+                      } @else {
+                        · acerto {{ pct(t.after) }}
+                      }
+                    </small>
+                  </span>
+                  <button
+                    type="button"
+                    class="tlink small"
+                    (click)="more(t.topic)"
+                    [disabled]="busy()"
+                  >
+                    Mais 5
+                  </button>
+                </div>
+              }
+            </div>
+          </section>
+        }
+        @if (r.areas.length > 1 || !r.topics.length) {
           <section class="sec">
             <p class="eyebrow">Por área</p>
             <div class="tile rows">
@@ -114,11 +144,29 @@ import {
             </p>
           </section>
         }
+        @if (r.next; as n) {
+          <section class="tile pad sec tight">
+            <p class="eyebrow">Próximo sugerido</p>
+            <p class="next">{{ n.subject_name }} · {{ n.name }}</p>
+            <p class="muted">{{ n.why }}</p>
+            <button
+              type="button"
+              class="tlink small left"
+              (click)="startNext(n.topic, n.count)"
+              [disabled]="busy()"
+            >
+              Estudar agora
+            </button>
+          </section>
+        }
         <div class="foot focus">
           <a class="btn" routerLink="/provas">Concluir</a>
-          @if (r.errors.length) {
-            <a class="tlink center" routerLink="/provas">Os erros voltam numa próxima sessão</a>
-          }
+          <div class="under">
+            <a class="tlink quiet" routerLink="/provas/escolher">Escolher outro assunto</a>
+            @if (r.errors.length) {
+              <span class="muted tiny">Os erros voltam numa próxima sessão</span>
+            }
+          </div>
         </div>
       </div>
     } @else if (session(); as s) {
@@ -530,6 +578,14 @@ import {
     .rname {
       font-size: 15px;
     }
+    .next {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .left {
+      align-self: flex-start;
+    }
     .gone {
       color: var(--mn-text-quiet);
       text-decoration: line-through;
@@ -538,6 +594,7 @@ import {
 })
 export class ProvasSession {
   private readonly api = inject(ProvasApi);
+  private readonly router = inject(Router);
 
   readonly sessionId = input.required<string>();
 
@@ -731,6 +788,36 @@ export class ProvasSession {
       this.cards.update((v) => ({ ...v, [attemptId]: card_id }));
     } catch {
       this.failure.set('Não deu para mudar o card agora.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected pct(value: number): string {
+    return `${Math.round(value * 100)}%`;
+  }
+
+  /** "Mais 5 deste assunto" e "Próximo sugerido": uma sessão nova, já aberta. */
+  protected more(topic: string): Promise<void> {
+    return this.openTopic(topic, 5);
+  }
+
+  protected startNext(topic: string, count: number): Promise<void> {
+    return this.openTopic(topic, count);
+  }
+
+  private async openTopic(topic: string, count: number): Promise<void> {
+    this.busy.set(true);
+    this.failure.set(null);
+    try {
+      const s = await this.api.startSession('custom', { topics: [topic], count });
+      this.result.set(null);
+      this.session.set(null);
+      this.pick.set(null);
+      this.why.set(false);
+      void this.router.navigate(['/provas/sessao', s.id]);
+    } catch {
+      this.failure.set('Não deu para montar a próxima sessão agora.');
     } finally {
       this.busy.set(false);
     }

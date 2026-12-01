@@ -57,6 +57,25 @@ import { ProvasApi, type Home, plural } from './provas-api';
             <button type="button" class="btn" (click)="extra()" [disabled]="starting()">
               {{ starting() ? 'Montando…' : 'Fazer mais questões' }}
             </button>
+          } @else if (h.today.topic_name) {
+            <h2 class="topic">
+              <span class="subj">{{ h.today.subject_name }}</span>
+              {{ h.today.topic_name }}
+            </h2>
+            <p class="unit-line">
+              {{ remaining() }} {{ remaining() === 1 ? 'questão' : 'questões' }} · cerca de
+              {{ h.today.minutes }} min
+              @if (h.today.done) {
+                · {{ h.today.done }} de {{ h.today.total }} feitas
+              }
+            </p>
+            <p class="muted">{{ h.today.why }}</p>
+            <button type="button" class="btn" (click)="start()" [disabled]="starting()">
+              {{ starting() ? 'Montando…' : h.today.done ? 'Continuar' : 'Começar' }}
+            </button>
+            @if (!h.today.done) {
+              <a class="tlink center" routerLink="/provas/escolher">Escolher outro assunto</a>
+            }
           } @else {
             <p class="figure">
               <span class="n">{{ remaining() }}</span>
@@ -136,10 +155,16 @@ import { ProvasApi, type Home, plural } from './provas-api';
               <span class="chev" aria-hidden="true">›</span>
             </button>
           }
-          <a class="row" routerLink="/provas/raio-x" [queryParams]="{ treinar: 1 }">
-            <span><b>Treinar um assunto</b><small>Escolha no raio-x</small></span>
+          <a class="row" routerLink="/provas/escolher">
+            <span
+              ><b>Escolher o que estudar</b><small>Matéria e assuntos, do seu jeito</small></span
+            >
             <span class="chev" aria-hidden="true">›</span>
           </a>
+          <button type="button" class="row" (click)="start('mixed')" [disabled]="starting()">
+            <span><b>Misturado, como na prova</b><small>Todas as áreas numa sessão</small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
           <a class="row" routerLink="/provas/pesos">
             <span><b>Ajustar pesos</b><small>Mais ou menos de cada matéria</small></span>
             <span class="chev" aria-hidden="true">›</span>
@@ -202,6 +227,30 @@ import { ProvasApi, type Home, plural } from './provas-api';
     .today .btn {
       margin-top: 4px;
     }
+    .topic {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .topic .subj {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0;
+      color: var(--mn-text-faint);
+    }
+    .unit-line {
+      margin: 0;
+      font-size: 15px;
+      color: var(--mn-text-muted);
+    }
+    .center {
+      text-align: center;
+      padding: 2px 0;
+    }
     a.plain {
       color: var(--mn-text);
       text-decoration: none;
@@ -248,7 +297,11 @@ export class Provas {
     return h ? Math.max(0, h.today.total - h.today.done) : 0;
   });
   protected readonly todayLabel = computed(() =>
-    this.home()?.today.kind === 'diagnostic' ? 'Diagnóstico' : 'Sessão de hoje',
+    this.home()?.today.kind === 'diagnostic'
+      ? 'Diagnóstico'
+      : this.home()?.today.topic_name
+        ? 'Para estudar hoje'
+        : 'Sessão de hoje',
   );
   protected readonly courseLine = computed(() => {
     const c = this.home()?.goal.course;

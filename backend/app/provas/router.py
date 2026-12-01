@@ -370,6 +370,24 @@ class TodayOut(BaseModel):
     minutes: int
     mix: list[MixItem]
     why: str
+    # O assunto da sessão do dia, quando ela é de um assunto só.
+    topic: str | None = None
+    topic_name: str | None = None
+    subject_name: str | None = None
+
+
+class SuggestionOut(BaseModel):
+    topic: str
+    name: str
+    subject: str
+    subject_name: str
+    area: str
+    presence: int
+    accuracy: float | None
+    answered: int
+    available: int
+    count: int
+    why: str
 
 
 class WeekDay(BaseModel):
@@ -394,6 +412,7 @@ class HomeResponse(BaseModel):
     week: list[WeekDay]
     error_cards: int
     questions_available: int
+    suggestion: SuggestionOut | None = None
 
 
 def _mix(session, ids: list[str], reasons: dict[str, str]) -> list[MixItem]:
@@ -436,6 +455,7 @@ def home(user_id: CurrentUser, session: DbSession) -> HomeResponse:
     now = datetime.now(UTC)
     today_date = service.today(now)
     open_s = service.open_today(session, goal, now)
+    sug = None
     diag_done = session.execute(
         select(func.count()).where(
             StudySession.goal_id == goal.id,
@@ -456,6 +476,13 @@ def home(user_id: CurrentUser, session: DbSession) -> HomeResponse:
             minutes=max(1, round(remaining * 2.5)) if remaining else round(elapsed / 60000),
             mix=_mix(session, open_s.question_ids, open_s.reasons),
             why=service.session_reason(session, open_s),
+            topic=open_s.topic if open_s.kind == "daily" else None,
+            topic_name=taxonomy.topic_name(open_s.topic) if open_s.kind == "daily" else None,
+            subject_name=(
+                taxonomy.subject_name(taxonomy.topic_subject(open_s.topic))
+                if open_s.kind == "daily" and open_s.topic in taxonomy.TOPICS
+                else None
+            ),
         )
     else:
         n = (
@@ -464,6 +491,9 @@ def home(user_id: CurrentUser, session: DbSession) -> HomeResponse:
             else service.per_day(goal)
         )
         kind = "diagnostic" if (goal.start_mode == "diagnostic" and not diag_done) else "daily"
+        sug = service.suggest(session, goal, now=now) if kind == "daily" else None
+        if sug:
+            n = sug["count"]
         today = TodayOut(
             session_id=None,
             kind=kind,
@@ -475,8 +505,13 @@ def home(user_id: CurrentUser, session: DbSession) -> HomeResponse:
             why=(
                 "Três questões de cada área, para o plano saber de onde você parte."
                 if kind == "diagnostic"
+                else sug["why"]
+                if sug
                 else "Montada pelo seu plano: o que mais cai, onde você mais erra."
             ),
+            topic=sug["topic"] if sug else None,
+            topic_name=sug["name"] if sug else None,
+            subject_name=sug["subject_name"] if sug else None,
         )
 
     # Semana: segunda a domingo, marcando os dias de estudo.
@@ -511,6 +546,7 @@ def home(user_id: CurrentUser, session: DbSession) -> HomeResponse:
         days_left=_days_left(goal, now),
         week_index=max(1, (today_date - service.today(goal.created_at)).days // 7 + 1),
         today=today,
+        suggestion=SuggestionOut(**sug) if (open_s is None and sug) else None,
         estimate=_estimate_out(session, goal),
         week=week,
         error_cards=error_cards,
@@ -636,15 +672,29 @@ def _session_out(session, study: StudySession) -> SessionOut:
 
 
 class SessionIn(BaseModel):
-    kind: Literal["daily", "diagnostic", "topic", "retry"] = "daily"
+    kind: Literal["daily", "custom", "mixed", "diagnostic", "topic", "retry"] = "daily"
     topic: str | None = None
+    # "custom": os assuntos escolhidos, quantas questões e de que jeito.
+    topics: list[str] | None = Field(default=None, max_length=12)
+    count: int | None = Field(default=None, ge=1, le=30)
+    include_wrong: bool = True
+    order: Literal["recent", "mixed"] = "mixed"
 
 
 @router.post("/sessions", operation_id="startExamSession", response_model=SessionOut)
 def start(body: SessionIn, user_id: CurrentUser, session: DbSession) -> SessionOut:
     goal = _goal_or_404(session, user_id)
     try:
-        study = service.start_session(session, goal, body.kind, topic=body.topic)
+        study = service.start_session(
+            session,
+            goal,
+            body.kind,
+            topic=body.topic,
+            topics=body.topics,
+            count=body.count,
+            include_wrong=body.include_wrong,
+            order=body.order,
+        )
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="unknown_topic") from exc
     if not study.question_ids:
@@ -704,6 +754,17 @@ class AreaResult(BaseModel):
     total: int
 
 
+class TopicProgress(BaseModel):
+    topic: str
+    name: str
+    correct: int
+    total: int
+    # Acerto no assunto antes e depois da sessão (última resposta de cada
+    # questão); `before` é nulo quando foi a primeira vez no assunto.
+    before: float | None
+    after: float
+
+
 class ResultResponse(BaseModel):
     session_id: str
     kind: str
@@ -716,6 +777,8 @@ class ResultResponse(BaseModel):
     estimate_before: float | None
     estimate_after: float | None
     highlight: str | None
+    topics: list[TopicProgress] = []
+    next: SuggestionOut | None = None
 
 
 @router.post(
@@ -765,7 +828,33 @@ def finish(session_id: str, user_id: CurrentUser, session: DbSession) -> ResultR
         if n >= 2:
             highlight = f"Acertou {n} de {taxonomy.topic_name(topic).split(':')[0].lower()}."
     total_ms = sum((a.elapsed_ms or 0) for a in attempts.values())
+    goal = service.require_goal(session, user_id)
+    in_session: dict[str, list[int]] = {}
+    for qid in study.question_ids:
+        a = attempts.get(qid)
+        q = session.get(ExamQuestion, qid)
+        if a is not None and q is not None and q.topic:
+            slot = in_session.setdefault(q.topic, [0, 0])
+            slot[0] += a.correct
+            slot[1] += 1
+    topic_list = sorted(in_session, key=lambda t: -in_session[t][1])[:4]
+    before = service.topic_accuracy(session, goal, topic_list, before=study.created_at)
+    after = service.topic_accuracy(session, goal, topic_list)
+    progress = [
+        TopicProgress(
+            topic=t,
+            name=taxonomy.topic_name(t),
+            correct=in_session[t][0],
+            total=in_session[t][1],
+            before=round(before[t].acc, 2) if before.get(t) and before[t].n else None,
+            after=round(after[t].acc, 2) if after.get(t) and after[t].n else 0.0,
+        )
+        for t in topic_list
+    ]
+    nxt = service.suggest(session, goal, avoid=set(in_session))
     return ResultResponse(
+        topics=progress,
+        next=SuggestionOut(**nxt) if nxt else None,
         session_id=study.id,
         kind=study.kind,
         correct=sum(1 for a in attempts.values() if a.correct),
@@ -1016,3 +1105,71 @@ def readiness(user_id: CurrentUser, session: DbSession) -> ReadinessResponse:
         answered=est["answered"],
         method=est["method"],
     )
+
+
+# ---------------------------------------------------------------- assuntos
+
+
+class TopicChoice(BaseModel):
+    topic: str
+    name: str
+    presence: int
+    total: int
+    available: int
+    answered: int
+    accuracy: float | None
+
+
+class SubjectChoice(BaseModel):
+    subject: str
+    name: str
+    topics: list[TopicChoice]
+
+
+class AreaChoice(BaseModel):
+    area: str
+    name: str
+    subjects: list[SubjectChoice]
+
+
+class TopicsResponse(BaseModel):
+    areas: list[AreaChoice]
+    # Falso enquanto as questões ainda não têm assunto: a escolha fica vazia.
+    ready: bool
+
+
+@router.get("/topics", operation_id="listExamTopics", response_model=TopicsResponse)
+def topics(user_id: CurrentUser, session: DbSession) -> TopicsResponse:
+    goal = _goal_or_404(session, user_id)
+    profile = service.exam_profile(session, goal.exam)
+    avail = service.topic_availability(session, goal)
+    perf = service.performance(session, goal)
+    other = "espanhol" if goal.language == "ingles" else "ingles"
+    areas = []
+    for area in service.AREAS:
+        subjects = []
+        for subject, (s_area, s_name) in taxonomy.SUBJECTS.items():
+            if s_area != area or subject == other:
+                continue
+            items = []
+            for topic, (t_subject, t_name) in taxonomy.TOPICS.items():
+                if t_subject != subject or topic not in avail:
+                    continue
+                t = perf["topic"].get(topic) or service.Tally()
+                items.append(
+                    TopicChoice(
+                        topic=topic,
+                        name=t_name,
+                        presence=profile.topic_presence.get(topic, 0),
+                        total=avail[topic]["total"],
+                        available=avail[topic]["available"],
+                        answered=t.n,
+                        accuracy=round(t.acc, 2) if t.n else None,
+                    )
+                )
+            if items:
+                items.sort(key=lambda i: (-i.presence, -i.total))
+                subjects.append(SubjectChoice(subject=subject, name=s_name, topics=items))
+        if subjects:
+            areas.append(AreaChoice(area=area, name=taxonomy.AREAS[area], subjects=subjects))
+    return TopicsResponse(areas=areas, ready=bool(areas))

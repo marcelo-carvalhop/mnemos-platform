@@ -99,6 +99,47 @@ export interface Plan {
   cutoff: number | null;
 }
 
+export interface Suggestion {
+  topic: string;
+  name: string;
+  subject: string;
+  subject_name: string;
+  area: Area;
+  presence: number;
+  accuracy: number | null;
+  answered: number;
+  available: number;
+  count: number;
+  why: string;
+}
+
+export interface TopicChoice {
+  topic: string;
+  name: string;
+  presence: number;
+  total: number;
+  available: number;
+  answered: number;
+  accuracy: number | null;
+}
+
+export interface TopicCatalog {
+  ready: boolean;
+  areas: {
+    area: Area;
+    name: string;
+    subjects: { subject: string; name: string; topics: TopicChoice[] }[];
+  }[];
+}
+
+export interface SessionOptions {
+  topic?: string;
+  topics?: string[];
+  count?: number;
+  include_wrong?: boolean;
+  order?: 'recent' | 'mixed';
+}
+
 export interface Home {
   goal: Goal;
   days_left: number;
@@ -112,7 +153,11 @@ export interface Home {
     minutes: number;
     mix: { label: string; count: number }[];
     why: string;
+    topic: string | null;
+    topic_name: string | null;
+    subject_name: string | null;
   };
+  suggestion: Suggestion | null;
   estimate: {
     weighted: number | null;
     areas: Record<string, number>;
@@ -192,6 +237,15 @@ export interface SessionResult {
   estimate_before: number | null;
   estimate_after: number | null;
   highlight: string | null;
+  topics: {
+    topic: string;
+    name: string;
+    correct: number;
+    total: number;
+    before: number | null;
+    after: number;
+  }[];
+  next: Suggestion | null;
 }
 
 export interface ExamProfile {
@@ -285,10 +339,11 @@ export class ProvasApi {
   home(): Promise<Home> {
     return this.call(this.http.get<Home>(`${this.base}/home`));
   }
-  startSession(kind: string, topic?: string): Promise<StudySession> {
-    return this.call(
-      this.http.post<StudySession>(`${this.base}/sessions`, { kind, topic: topic ?? null }),
-    );
+  startSession(kind: string, options: SessionOptions = {}): Promise<StudySession> {
+    return this.call(this.http.post<StudySession>(`${this.base}/sessions`, { kind, ...options }));
+  }
+  topics(): Promise<TopicCatalog> {
+    return this.call(this.http.get<TopicCatalog>(`${this.base}/topics`));
   }
   session(id: string): Promise<StudySession> {
     return this.call(this.http.get<StudySession>(`${this.base}/sessions/${id}`));

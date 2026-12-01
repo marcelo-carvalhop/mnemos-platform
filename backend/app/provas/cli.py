@@ -49,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--years")
     p = sub.add_parser("classify-collect")
     p.add_argument("batch_id")
+    p = sub.add_parser("classify-apply")
+    p.add_argument("path", help="JSON com {results: [...]} ou pasta com vários")
     sub.add_parser("stats")
     args = parser.parse_args(argv)
 
@@ -74,6 +76,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "classify-collect":
             stats = classify.collect_batch(session, args.batch_id)
             print("ainda processando" if stats is None else stats)
+        elif args.cmd == "classify-apply":
+            print(classify.apply_file(session, args.path))
+            service.clear_profile_cache()
         elif args.cmd == "stats":
             total = session.execute(select(func.count()).select_from(ExamQuestion)).scalar_one()
             done = session.execute(

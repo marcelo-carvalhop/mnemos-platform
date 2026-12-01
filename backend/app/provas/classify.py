@@ -273,3 +273,24 @@ def collect_batch(session: Session, batch_id: str) -> dict[str, int] | None:
         stats["ok"] += 1
     session.commit()
     return stats
+
+
+def apply_file(session: Session, path: str) -> dict[str, int]:
+    """Aplica resultados feitos fora daqui (o Claude Code local, por exemplo):
+    um JSON `{"results": [{id, subject, topic, ...}]}` ou uma pasta deles."""
+    import pathlib
+
+    target = pathlib.Path(path)
+    files = sorted(target.glob("*.json")) if target.is_dir() else [target]
+    stats = {"ok": 0, "missing": 0, "flagged": 0}
+    for f in files:
+        for data in json.loads(f.read_text(encoding="utf-8")).get("results") or []:
+            q = session.get(ExamQuestion, data.get("id") or "")
+            if q is None:
+                stats["missing"] += 1
+                continue
+            apply_result(q, data)
+            stats["flagged"] += not q.active
+            stats["ok"] += 1
+    session.commit()
+    return stats
