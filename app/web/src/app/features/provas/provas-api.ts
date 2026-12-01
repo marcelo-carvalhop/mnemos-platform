@@ -168,6 +168,10 @@ export interface Home {
     answered: number;
     cutoff: number | null;
     change_30d: number | null;
+    method: 'accuracy' | 'points' | string;
+    max: number | null;
+    hits: number | null;
+    hits_max: number | null;
   };
   week: { label: string; state: 'done' | 'partial' | 'todo' | 'off' }[];
   error_cards: number;
@@ -223,6 +227,7 @@ export interface StudySession {
   finished: boolean;
   why: string;
   questions: Question[];
+  exam_name: string;
 }
 
 export interface SessionResult {
@@ -288,13 +293,16 @@ export interface Readiness {
   modality: string;
   weighted: number | null;
   cutoff: number | null;
-  areas: { area: Area; name: string; score: number | null; answered: number }[];
+  areas: { area: Area; name: string; score: number | null; answered: number; max: number | null }[];
   essay_estimate: number | null;
   series: { day: string; value: number }[];
   seconds_per_question: number | null;
   losses: { topic: string; name: string; presence: number; accuracy: number; answered: number }[];
   answered: number;
   method: string;
+  max: number | null;
+  hits: number | null;
+  hits_max: number | null;
 }
 
 /** Ordem das áreas em toda tela: a do caderno do Enem. */

@@ -41,6 +41,12 @@ TZ = ZoneInfo("America/Sao_Paulo")
 AREAS = tuple(taxonomy.AREAS)
 ERRORS_DECK_NAME = "Erros · Enem"
 
+
+def errors_deck_name(exam: str) -> str:
+    """O baralho dos erros leva o nome da prova: "Erros · Unit Medicina"."""
+    return f"Erros · {taxonomy.EXAMS.get(exam, 'Enem')}"
+
+
 # Questões por semana para cada carga. Uma questão do Enem leva uns 3 min e
 # a correção mais uns 2; o resto do tempo é a revisão dos cards.
 WEEKLY_BY_HOURS = {3: 25, 6: 50, 10: 85, 15: 130}
@@ -90,14 +96,28 @@ def today(now: datetime | None = None) -> date:
     return (now or datetime.now(UTC)).astimezone(TZ).date()
 
 
-def default_exam_date(now: datetime | None = None) -> date:
-    """O Enem costuma cair no começo de novembro. Até sair o edital, a data
-    prevista é o primeiro domingo de novembro (o do ano seguinte, se o deste
-    já passou)."""
+def _sunday_on_or_after(d: date) -> date:
+    return d + timedelta(days=(6 - d.weekday()) % 7)
+
+
+def default_exam_date(now: datetime | None = None, exam: str = "enem") -> date:
+    """A data prevista até sair o edital.
+
+    Enem: o primeiro domingo de novembro. PSUM da Unit: duas provas por ano,
+    no fim de maio (31/05/2026, 01/06/2025) e em outubro (18/10/2026,
+    26/10/2025) — o próximo domingo a partir de 28/05 ou de 18/10.
+    """
     d = today(now)
+    if exam == "psum":
+        options = []
+        for year in (d.year, d.year + 1):
+            options += [
+                _sunday_on_or_after(date(year, 5, 28)),
+                _sunday_on_or_after(date(year, 10, 18)),
+            ]
+        return min(o for o in options if o > d)
     year = d.year if d < date(d.year, 11, 1) else d.year + 1
-    first = date(year, 11, 1)
-    return first + timedelta(days=(6 - first.weekday()) % 7)
+    return _sunday_on_or_after(date(year, 11, 1))
 
 
 def weekly_questions(hours: int) -> int:
@@ -453,9 +473,14 @@ def save_goal(
         if key in values:
             setattr(goal, key, values[key])
     course = session.get(SisuCourse, goal.course_id) if goal.course_id else None
+    old_exam = goal.exam or "enem"
     goal.exam = (course.exam if course and course.exam else None) or "enem"
-    if goal.exam_date is None:
-        goal.exam_date = default_exam_date(now)
+    # Trocou de prova e a data era a prevista da anterior: passa a ser a
+    # prevista da nova (o Enem em novembro não serve para quem faz o PSUM).
+    if goal.exam_date is None or (
+        goal.exam != old_exam and goal.exam_date == default_exam_date(goal.created_at, old_exam)
+    ):
+        goal.exam_date = default_exam_date(now, goal.exam)
     goal.updated_at = now
     session.flush()
     return goal
@@ -939,15 +964,21 @@ def start_session(
         ids += [q.id for q in picked]
         reasons.update(r)
     elif kind == "diagnostic":
-        profile = exam_profile(session, goal.exam)
-        recent = set(profile.years[-5:])
-        for area in AREAS:
-            pool = [
-                q
-                for q in _candidates(session, goal, exclude=exclude, area=area)
-                if q.year in recent
-            ]
-            for q in _pick(rng, pool, DIAGNOSTIC_PER_AREA, lambda q: 1.0):
+        # As questões da própria prova primeiro (as edições mais recentes), e o
+        # Enem só para completar uma área.
+        plan = taxonomy.DIAGNOSTIC.get(goal.exam, taxonomy.DIAGNOSTIC["enem"])
+        recent_own = set(exam_profile(session, goal.exam).years[-5:])
+        recent_enem = set(exam_profile(session, "enem").years[-5:])
+        for area, k in plan.items():
+            pool = _candidates(session, goal, exclude=exclude, area=area)
+            own = [q for q in pool if q.exam == goal.exam and q.year in recent_own]
+            got = _pick(rng, own, k, lambda q: 1.0)
+            if len(got) < k:
+                rest = [
+                    q for q in pool if q.exam == "enem" and q.year in recent_enem and q not in got
+                ]
+                got += _pick(rng, rest, k - len(got), lambda q: 1.0)
+            for q in got:
                 ids.append(q.id)
                 reasons[q.id] = "diagnostic"
     elif kind == "retry":
@@ -991,6 +1022,15 @@ def session_attempts(session: Session, study: StudySession) -> dict[str, Questio
     return {a.question_id: a for a in rows}
 
 
+def diagnostic_text(exam: str) -> str:
+    if exam == "psum":
+        return (
+            "12 questões das provas da Unit, com mais de Natureza, como no PSUM: "
+            "o plano fica sabendo de onde você parte."
+        )
+    return "Três questões de cada área, para o plano saber de onde você parte."
+
+
 def session_reason(session: Session, study: StudySession) -> str:
     """A frase de "por que esta sessão", a partir do que ela tem."""
     goal = session.get(StudyGoal, study.goal_id)
@@ -999,7 +1039,7 @@ def session_reason(session: Session, study: StudySession) -> str:
     topics = Counter(q.topic for q in questions if q and q.topic)
     retry = sum(1 for r in study.reasons.values() if r == "retry")
     if study.kind == "diagnostic":
-        return "Três questões de cada área, para o plano saber de onde você parte."
+        return diagnostic_text(goal.exam if goal else "enem")
     ranked = sorted(topics, key=lambda t: (-profile.topic_presence.get(t, 0), -topics[t]))[:2]
     parts = []
     if ranked:
@@ -1064,7 +1104,7 @@ def ensure_errors_deck(session: Session, goal: StudyGoal, device_id: str, now: d
         [
             {
                 "id": deck_id,
-                "name": ERRORS_DECK_NAME,
+                "name": errors_deck_name(goal.exam),
                 "description": "As questões do Enem que você errou, para não errar de novo.",
                 "updated_at": now,
                 "device_id": device_id,
@@ -1225,8 +1265,35 @@ def area_score(t: Tally) -> float:
     return round(300 + 620 * (p**1.1), 0)
 
 
+def _points_estimate(session: Session, goal: StudyGoal, perf: dict) -> dict:
+    """Prova de pontos por acerto (PSUM): quantas questões de cada área a
+    pessoa acertaria e a pontuação com os pesos da 1ª fase."""
+    structure = taxonomy.STRUCTURE[goal.exam]
+    w = (course_of(session, goal).weights if goal.course_id else None) or {}
+    hits = {}
+    for area, count in structure.items():
+        t = perf["area"].get(area)
+        if t and t.n >= MIN_FOR_ESTIMATE:
+            hits[area] = round(count * t.smoothed(prior=0.3, k=4), 1)
+    points = None
+    if len(hits) == len(structure):
+        points = round(sum(_weight(w, a) * h for a, h in hits.items()), 0)
+    return {
+        "areas": hits,
+        "weighted": points,
+        "answered": sum(t.n for t in perf["area"].values()),
+        "method": "points",
+        "max": sum(_weight(w, a) * c for a, c in structure.items()),
+        "hits": round(sum(hits.values()), 0) if len(hits) == len(structure) else None,
+        "hits_max": sum(structure.values()),
+        "area_max": dict(structure),
+    }
+
+
 def estimate(session: Session, goal: StudyGoal, perf: dict | None = None) -> dict:
     perf = perf if perf is not None else performance(session, goal)
+    if goal.exam in taxonomy.STRUCTURE:
+        return _points_estimate(session, goal, perf)
     areas = {
         a: area_score(t) for a, t in perf["area"].items() if t.n >= MIN_FOR_ESTIMATE and a in AREAS
     }
@@ -1241,7 +1308,16 @@ def estimate(session: Session, goal: StudyGoal, perf: dict | None = None) -> dic
             den += wr
         weighted = round(num / den, 0) if den else None
     answered = sum(t.n for t in perf["area"].values())
-    return {"areas": areas, "weighted": weighted, "answered": answered, "method": "accuracy"}
+    return {
+        "areas": areas,
+        "weighted": weighted,
+        "answered": answered,
+        "method": "accuracy",
+        "max": None,
+        "hits": None,
+        "hits_max": None,
+        "area_max": {},
+    }
 
 
 def snapshot_estimate(session: Session, goal: StudyGoal, now: datetime | None = None) -> dict:

@@ -222,14 +222,35 @@ export class ProvasProfile {
           @if (r.course; as c) {
             <p class="muted">
               {{ c.name }} · {{ c.institution_short }} ·
-              {{ r.modality === 'cotas' ? 'cotas' : 'ampla concorrência' }}
+              {{
+                r.method === 'points'
+                  ? 'vestibular próprio (PSUM)'
+                  : r.modality === 'cotas'
+                    ? 'cotas'
+                    : 'ampla concorrência'
+              }}
             </p>
           }
         </div>
 
         <section class="tile pad sec">
-          <p class="eyebrow">Média estimada com os pesos do Sisu</p>
-          @if (r.weighted !== null) {
+          <p class="eyebrow">
+            {{
+              r.method === 'points'
+                ? 'Pontos estimados na 1ª fase'
+                : 'Média estimada com os pesos do Sisu'
+            }}
+          </p>
+          @if (r.weighted !== null && r.method === 'points') {
+            <p class="figure">
+              <span class="n">{{ r.weighted }}</span>
+              <span class="unit">de {{ r.max }} pontos, se a prova fosse hoje</span>
+            </p>
+            <p class="muted">
+              Cerca de {{ r.hits }} de {{ r.hits_max }} acertos. Cada acerto vale o peso da área:
+              Natureza 4, Linguagens 2, Humanas 1 e Matemática 1.
+            </p>
+          } @else if (r.weighted !== null) {
             <p class="figure">
               <span class="n">{{ r.weighted }}</span>
               <span class="unit">se a prova fosse hoje</span>
@@ -265,8 +286,13 @@ export class ProvasProfile {
             </p>
           }
           <p class="muted tiny">
-            Estimativa pelo seu acerto em questões de provas anteriores, na escala do Enem. Não é a
-            nota oficial da TRI.
+            @if (r.method === 'points') {
+              Estimativa pelo seu acerto em questões de provas anteriores. A Unit classifica pela
+              nota padronizada, que depende de todos os candidatos; não publicamos meta.
+            } @else {
+              Estimativa pelo seu acerto em questões de provas anteriores, na escala do Enem. Não é
+              a nota oficial da TRI.
+            }
           </p>
         </section>
 
@@ -276,22 +302,26 @@ export class ProvasProfile {
             @for (a of r.areas; track a.area) {
               <div class="row">
                 <span class="rname">{{ a.name }}</span>
-                @if (a.score !== null) {
+                @if (a.score !== null && a.max) {
+                  <b>{{ a.score | number: '1.0-0' }} de {{ a.max }}</b>
+                } @else if (a.score !== null) {
                   <b>{{ a.score }}</b>
                 } @else {
                   <span class="muted tiny">{{ a.answered }} de 5 respostas</span>
                 }
               </div>
             }
-            <a class="row" routerLink="/provas/ajustes">
-              <span
-                ><span class="rname">Redação</span
-                ><small>Não corrigimos. Sua estimativa entra na média.</small></span
-              >
-              <span class="tlink small">{{
-                r.essay_estimate !== null ? r.essay_estimate + ' · editar' : 'Informar'
-              }}</span>
-            </a>
+            @if (r.method !== 'points') {
+              <a class="row" routerLink="/provas/ajustes">
+                <span
+                  ><span class="rname">Redação</span
+                  ><small>Não corrigimos. Sua estimativa entra na média.</small></span
+                >
+                <span class="tlink small">{{
+                  r.essay_estimate !== null ? r.essay_estimate + ' · editar' : 'Informar'
+                }}</span>
+              </a>
+            }
           </div>
         </section>
 
@@ -375,8 +405,9 @@ export class ProvasReadiness {
   private readonly range = computed(() => {
     const r = this.r();
     const values = [...(r?.series ?? []).map((p) => p.value), ...(r?.cutoff ? [r.cutoff] : [])];
-    const lo = Math.min(...values, 900) - 20;
-    const hi = Math.max(...values, 300) + 20;
+    const points = r?.method === 'points';
+    const lo = points ? 0 : Math.min(...values, 900) - 20;
+    const hi = points ? (r?.max ?? 106) : Math.max(...values, 300) + 20;
     return { lo, hi };
   });
   protected readonly points = computed(() => {

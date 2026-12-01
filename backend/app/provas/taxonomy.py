@@ -128,6 +128,19 @@ TOPICS: dict[str, tuple[str, str]] = {
 # As provas com questões no banco.
 EXAMS: dict[str, str] = {"enem": "Enem", "psum": "Unit Medicina"}
 
+# Quantas questões de cada área a 1ª fase tem, quando é fixo (PSUM: igual em
+# todas as edições de 2023.1 a 2026.1). Com os pesos do curso, dá a pontuação.
+STRUCTURE: dict[str, dict[str, int]] = {
+    "psum": {"linguagens": 12, "natureza": 18, "humanas": 6, "matematica": 4},
+}
+
+# O diagnóstico: quantas questões de cada área. No PSUM segue o peso da prova
+# (Natureza vale 68% dos pontos); no Enem, três de cada.
+DIAGNOSTIC: dict[str, dict[str, int]] = {
+    "enem": {"linguagens": 3, "humanas": 3, "natureza": 3, "matematica": 3},
+    "psum": {"natureza": 6, "linguagens": 3, "humanas": 2, "matematica": 1},
+}
+
 
 def source_label(exam: str, year: int, number: int, qid: str = "") -> str:
     """'Enem 2023 · questão 140' ou 'Unit Medicina 2024.2 · questão 12'."""

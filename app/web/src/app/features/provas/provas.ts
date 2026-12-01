@@ -20,7 +20,8 @@ import { ProvasApi, type Home, plural } from './provas-api';
           <div class="sec tight">
             <h1 class="t big">Provas</h1>
             <p class="muted lead">
-              {{ h.goal.exam_name }} · {{ courseLine() }} · faltam
+              {{ h.goal.exam === 'psum' ? 'Vestibular da Unit' : 'Enem' }} · {{ courseLine() }} ·
+              faltam
               {{ plural(h.days_left, 'dia', 'dias') }}
             </p>
           </div>
@@ -103,10 +104,23 @@ import { ProvasApi, type Home, plural } from './provas-api';
 
         <a class="sec plain" routerLink="/provas/prontidao">
           <div class="between">
-            <p class="eyebrow">Nota estimada</p>
+            <p class="eyebrow">
+              {{ h.estimate.method === 'points' ? 'Pontos estimados' : 'Nota estimada' }}
+            </p>
             <span class="tlink small">Detalhes</span>
           </div>
-          @if (h.estimate.weighted !== null) {
+          @if (h.estimate.method === 'points' && h.estimate.weighted !== null) {
+            <p class="figure">
+              <span class="n md">{{ h.estimate.weighted }}</span>
+              <span class="unit small">
+                de {{ h.estimate.max }} pontos na 1ª fase · cerca de {{ h.estimate.hits }} de
+                {{ h.estimate.hits_max }} acertos
+              </span>
+            </p>
+            <div class="meter" aria-hidden="true">
+              <span [style.width.%]="(h.estimate.weighted / (h.estimate.max || 1)) * 100"></span>
+            </div>
+          } @else if (h.estimate.weighted !== null) {
             <p class="figure">
               <span class="n md">{{ h.estimate.weighted }}</span>
               <span class="unit small">

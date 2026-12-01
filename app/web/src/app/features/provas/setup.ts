@@ -58,8 +58,11 @@ const MIN_BUILD_MS = 3800;
           </div>
           <div class="sec tight">
             <p class="eyebrow">Passo 1 de 3 · objetivo</p>
-            <h1 class="t">Que curso você quer pelo Enem?</h1>
-            <p class="sub">Digite o curso e a universidade, do seu jeito.</p>
+            <h1 class="t">Que curso você quer?</h1>
+            <p class="sub">
+              Digite o curso e a universidade, do seu jeito. Vale pelo Enem (Sisu) ou por vestibular
+              próprio, como o da Unit.
+            </p>
           </div>
 
           <section class="sec">
@@ -119,7 +122,13 @@ const MIN_BUILD_MS = 3800;
 
           @if (course()) {
             <section class="sec">
-              <h2 class="t">2ª opção no Sisu <span class="muted inline">· opcional</span></h2>
+              <h2 class="t">
+                {{ psum() ? 'Outra opção' : '2ª opção no Sisu' }}
+                <span class="muted inline">· opcional</span>
+              </h2>
+              @if (psum()) {
+                <p class="muted">Quem faz o PSUM costuma tentar também a UFS pelo Sisu.</p>
+              }
               @if (second(); as c) {
                 <div class="tile pad picked">
                   <p class="cname">{{ c.name }} · {{ c.institution_short }}</p>
@@ -254,7 +263,7 @@ const MIN_BUILD_MS = 3800;
             </div>
           </section>
           <section class="sec">
-            <h2 class="t">Já fez o Enem?</h2>
+            <h2 class="t">{{ psum() ? 'Já fez o vestibular da Unit?' : 'Já fez o Enem?' }}</h2>
             <div class="pills">
               <button
                 type="button"
@@ -275,12 +284,16 @@ const MIN_BUILD_MS = 3800;
             </div>
             @if (before()) {
               <label class="sec tight label">
-                Sua média da última vez (opcional)
+                {{
+                  psum()
+                    ? 'Seus acertos na 1ª fase da última vez, de 40 (opcional)'
+                    : 'Sua média da última vez (opcional)'
+                }}
                 <input
                   class="field narrow"
                   type="text"
                   inputmode="numeric"
-                  placeholder="Ex.: 640"
+                  [placeholder]="psum() ? 'Ex.: 28' : 'Ex.: 640'"
                   [value]="priorText()"
                   (input)="priorText.set($any($event.target).value)"
                 />
@@ -315,10 +328,11 @@ const MIN_BUILD_MS = 3800;
               (click)="mode.set('diagnostic')"
             >
               <b>Diagnóstico rápido <span class="tag-good">recomendado</span></b>
-              <span
-                >12 questões de provas anteriores, cerca de 15 minutos. Feito logo depois do
-                plano.</span
-              >
+              <span>{{
+                psum()
+                  ? '12 questões das provas da Unit, com mais de Natureza, como no PSUM. Cerca de 20 minutos, logo depois do plano.'
+                  : '12 questões de provas anteriores, cerca de 15 minutos. Feito logo depois do plano.'
+              }}</span>
             </button>
             <button
               type="button"
@@ -401,7 +415,9 @@ const MIN_BUILD_MS = 3800;
           <div class="stack">
             <div class="sec tight">
               <p class="eyebrow">Seu plano está pronto</p>
-              <h1 class="t">{{ plural(p.days_left, 'dia', 'dias') }} até o Enem</h1>
+              <h1 class="t">
+                {{ plural(p.days_left, 'dia', 'dias') }} até {{ psum() ? 'o PSUM' : 'o Enem' }}
+              </h1>
               <p class="sub">
                 {{ metaLine(p.cutoff) }}
                 @if (p.exam_date_estimated) {
@@ -440,8 +456,11 @@ const MIN_BUILD_MS = 3800;
                 }
               </div>
               <p class="muted">
-                Junta quanto cada matéria cai no Enem, os pesos do curso no Sisu e o seu ponto de
-                partida.
+                {{
+                  psum()
+                    ? 'Junta quanto cada matéria cai no PSUM, os pesos da 1ª fase (Natureza vale 4) e o seu ponto de partida.'
+                    : 'Junta quanto cada matéria cai no Enem, os pesos do curso no Sisu e o seu ponto de partida.'
+                }}
               </p>
             </section>
             @if (p.focus.length) {
@@ -479,7 +498,7 @@ const MIN_BUILD_MS = 3800;
                       : 'Começar a primeira sessão'
                 }}
               </button>
-              <a class="tlink center" routerLink="/provas/raio-x">Antes, ver o raio-x do Enem</a>
+              <a class="tlink center" routerLink="/provas/raio-x">Antes, ver o raio-x da prova</a>
             </div>
           </div>
         }
@@ -718,6 +737,8 @@ export class ProvasSetup {
   protected readonly plural = plural;
   protected readonly daysText = daysText;
 
+  /** Curso com vestibular próprio (hoje, a Unit): os textos falam do PSUM. */
+  protected readonly psum = computed(() => this.course()?.admission === 'vestibular');
   protected readonly hoursHint = computed(() => HOURS_HINT[this.hours()] ?? '');
   protected readonly topSubjects = computed(() => (this.plan()?.subjects ?? []).slice(0, 8));
   protected readonly maxShare = computed(() =>
@@ -725,15 +746,30 @@ export class ProvasSetup {
   );
   protected readonly buildSteps = computed(() => {
     const c = this.course();
+    const read = this.psum()
+      ? [
+          {
+            title: 'Lendo as provas de Medicina da Unit, de 2023 a 2026',
+            note: '200 questões · banca COMPESE',
+          },
+          { title: 'Completando com as provas do Enem', note: 'mesmos assuntos, 2009 a 2023' },
+          {
+            title: 'Aplicando os pesos da 1ª fase do PSUM',
+            note: 'Natureza 4 · Linguagens 2 · Humanas 1 · Matemática 1',
+          },
+        ]
+      : [
+          { title: 'Lendo as provas do Enem de 2009 a 2023', note: 'cerca de 2.700 questões' },
+          { title: 'Separando por assunto e jeito de cobrar', note: '85 assuntos · 6 formatos' },
+          {
+            title: c
+              ? `Aplicando os pesos de ${c.name} na ${c.institution_short}`
+              : 'Aplicando os pesos do seu curso',
+            note: 'pesos do curso no Sisu',
+          },
+        ];
     return [
-      { title: 'Lendo as provas do Enem de 2009 a 2023', note: 'cerca de 2.700 questões' },
-      { title: 'Separando por assunto e jeito de cobrar', note: '85 assuntos · 6 formatos' },
-      {
-        title: c
-          ? `Aplicando os pesos de ${c.name} na ${c.institution_short}`
-          : 'Aplicando os pesos do seu curso',
-        note: 'pesos do curso no Sisu',
-      },
+      ...read,
       { title: `Cabendo em ${this.hours()} h por semana`, note: daysText(this.days()) },
       {
         title: 'Escolhendo suas primeiras questões',

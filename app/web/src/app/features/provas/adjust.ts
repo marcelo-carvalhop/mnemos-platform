@@ -369,27 +369,31 @@ export class ProvasWeights {
               >
               <span class="chev" aria-hidden="true">›</span>
             </a>
-            <div class="row">
-              <span>
-                <small class="top">Redação · sua estimativa</small>
-                <b>{{
-                  g.essay_estimate !== null ? (g.essay_estimate | number: '1.0-0') : 'Não informada'
-                }}</b>
-                <small>Não corrigimos redação; o número entra na sua média.</small>
-              </span>
-              <span class="essay">
-                <input
-                  class="field"
-                  type="text"
-                  inputmode="numeric"
-                  aria-label="Nota estimada da redação"
-                  placeholder="Ex.: 760"
-                  [value]="essayText()"
-                  (input)="essayText.set($any($event.target).value)"
-                />
-                <button type="button" class="tlink small" (click)="saveEssay()">Salvar</button>
-              </span>
-            </div>
+            @if (g.exam !== 'psum') {
+              <div class="row">
+                <span>
+                  <small class="top">Redação · sua estimativa</small>
+                  <b>{{
+                    g.essay_estimate !== null
+                      ? (g.essay_estimate | number: '1.0-0')
+                      : 'Não informada'
+                  }}</b>
+                  <small>Não corrigimos redação; o número entra na sua média.</small>
+                </span>
+                <span class="essay">
+                  <input
+                    class="field"
+                    type="text"
+                    inputmode="numeric"
+                    aria-label="Nota estimada da redação"
+                    placeholder="Ex.: 760"
+                    [value]="essayText()"
+                    (input)="essayText.set($any($event.target).value)"
+                  />
+                  <button type="button" class="tlink small" (click)="saveEssay()">Salvar</button>
+                </span>
+              </div>
+            }
           </div>
         </section>
 
@@ -422,7 +426,8 @@ export class ProvasWeights {
             </button>
             <div class="row">
               <span
-                ><b>Erros viram cards</b><small>Em "Erros · Enem", na revisão de Hoje</small></span
+                ><b>Erros viram cards</b
+                ><small>Em "Erros · {{ g.exam_name }}", na revisão de Hoje</small></span
               >
               <button
                 type="button"

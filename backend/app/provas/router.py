@@ -175,7 +175,7 @@ def _goal_out(session, goal: StudyGoal) -> GoalOut:
         ),
         modality=goal.modality,
         exam_date=goal.exam_date,
-        exam_date_estimated=goal.exam_date == service.default_exam_date(goal.created_at),
+        exam_date_estimated=goal.exam_date == service.default_exam_date(goal.created_at, goal.exam),
         hours_per_week=goal.hours_per_week,
         days=list(goal.days or []),
         language=goal.language,
@@ -308,7 +308,7 @@ def _focus(session, goal: StudyGoal, perf, k: int = 4) -> list[FocusTopic]:
 
 
 def _days_left(goal: StudyGoal, now: datetime) -> int:
-    exam = goal.exam_date or service.default_exam_date(now)
+    exam = goal.exam_date or service.default_exam_date(now, goal.exam)
     return max(0, (exam - service.today(now)).days)
 
 
@@ -321,8 +321,8 @@ def get_plan(user_id: CurrentUser, session: DbSession) -> PlanResponse:
     days = len(goal.days or []) or 1
     return PlanResponse(
         days_left=_days_left(goal, now),
-        exam_date=goal.exam_date or service.default_exam_date(now),
-        exam_date_estimated=goal.exam_date == service.default_exam_date(goal.created_at),
+        exam_date=goal.exam_date or service.default_exam_date(now, goal.exam),
+        exam_date_estimated=goal.exam_date == service.default_exam_date(goal.created_at, goal.exam),
         weekly_questions=weekly,
         per_day=service.per_day(goal),
         minutes_per_day=round(goal.hours_per_week * 60 / days),
@@ -404,6 +404,12 @@ class EstimateOut(BaseModel):
     answered: int
     cutoff: float | None
     change_30d: float | None
+    # "accuracy" (escala do Enem, 0–1000) ou "points" (pontos da 1ª fase,
+    # como no PSUM: acertos × peso, até `max`).
+    method: str = "accuracy"
+    max: float | None = None
+    hits: float | None = None
+    hits_max: int | None = None
 
 
 class HomeResponse(BaseModel):
@@ -449,6 +455,10 @@ def _estimate_out(session, goal: StudyGoal) -> EstimateOut:
         answered=est["answered"],
         cutoff=service.cutoff_for(service.course_of(session, goal), goal.modality),
         change_30d=change,
+        method=est["method"],
+        max=est["max"],
+        hits=est["hits"],
+        hits_max=est["hits_max"],
     )
 
 
@@ -489,7 +499,7 @@ def home(user_id: CurrentUser, session: DbSession) -> HomeResponse:
         )
     else:
         n = (
-            service.DIAGNOSTIC_PER_AREA * 4
+            sum(taxonomy.DIAGNOSTIC.get(goal.exam, taxonomy.DIAGNOSTIC["enem"]).values())
             if (goal.start_mode == "diagnostic" and not diag_done)
             else service.per_day(goal)
         )
@@ -506,7 +516,7 @@ def home(user_id: CurrentUser, session: DbSession) -> HomeResponse:
             minutes=max(5, round(n * 1.7)),
             mix=[],
             why=(
-                "Três questões de cada área, para o plano saber de onde você parte."
+                service.diagnostic_text(goal.exam)
                 if kind == "diagnostic"
                 else sug["why"]
                 if sug
@@ -615,6 +625,7 @@ class SessionOut(BaseModel):
     finished: bool
     why: str
     questions: list[QuestionOut]
+    exam_name: str = "Enem"
 
 
 def _attempt_out(a: QuestionAttempt, q: ExamQuestion) -> AttemptOut:
@@ -665,7 +676,9 @@ def _session_out(session, study: StudySession) -> SessionOut:
             questions.append(
                 _question_out(session, q, study.reasons.get(qid, "plan"), attempts.get(qid))
             )
+    goal = session.get(StudyGoal, study.goal_id)
     return SessionOut(
+        exam_name=taxonomy.EXAMS.get(goal.exam if goal else "enem", "Enem"),
         id=study.id,
         kind=study.kind,
         topic=study.topic,
@@ -1053,6 +1066,8 @@ class AreaScore(BaseModel):
     name: str
     score: float | None
     answered: int
+    # Em provas de pontos: o total de questões da área (o score é de acertos).
+    max: int | None = None
 
 
 class ReadinessResponse(BaseModel):
@@ -1067,6 +1082,9 @@ class ReadinessResponse(BaseModel):
     losses: list[LossItem]
     answered: int
     method: str
+    max: float | None = None
+    hits: float | None = None
+    hits_max: int | None = None
 
 
 @router.get("/readiness", operation_id="getExamReadiness", response_model=ReadinessResponse)
@@ -1098,6 +1116,7 @@ def readiness(user_id: CurrentUser, session: DbSession) -> ReadinessResponse:
                 name=taxonomy.AREAS[a],
                 score=est["areas"].get(a),
                 answered=perf["area"].get(a, service.Tally()).n,
+                max=est["area_max"].get(a),
             )
             for a in service.AREAS
         ],
@@ -1116,6 +1135,9 @@ def readiness(user_id: CurrentUser, session: DbSession) -> ReadinessResponse:
         ],
         answered=est["answered"],
         method=est["method"],
+        max=est["max"],
+        hits=est["hits"],
+        hits_max=est["hits_max"],
     )
 
 

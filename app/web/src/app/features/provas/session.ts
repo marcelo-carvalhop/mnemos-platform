@@ -141,7 +141,8 @@ import {
             </div>
             @if (cardsOn()) {
               <p class="muted">
-                Os cards voltam na revisão de Hoje, no dia certo, em "Erros · Enem".
+                Os cards voltam na revisão de Hoje, no dia certo, em "Erros ·
+                {{ session()?.exam_name }}".
               </p>
             }
           </section>
@@ -280,7 +281,7 @@ import {
               }
               @if (!at.correct && cardOf(at.attempt_id, at.card_id)) {
                 <p class="carded">
-                  <span>Virou card em Erros · Enem</span>
+                  <span>Virou card em Erros · {{ session()?.exam_name }}</span>
                   <button
                     type="button"
                     class="tlink small"

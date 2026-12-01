@@ -718,3 +718,51 @@ def test_source_label():
 def test_psum_editions_count_semesters():
     assert service.edition("psum", "unit-psum-2024-2-12", 2024) == "2024-2"
     assert service.edition("enem", "enem-2023-140", 2023) == "2023"
+
+
+def test_psum_exam_date_is_end_of_may_or_october():
+    assert (
+        service.default_exam_date(datetime(2026, 12, 1, tzinfo=UTC), "psum").isoformat()
+        == "2027-05-30"
+    )
+    assert (
+        service.default_exam_date(datetime(2026, 7, 1, tzinfo=UTC), "psum").isoformat()
+        == "2026-10-18"
+    )
+
+
+def test_unit_diagnostic_follows_the_psum_and_grades_in_points(client, headers):
+    with SessionLocal() as session:
+        importers.import_extra(session)
+        rows = _psum_rows(40)
+        for r in rows:  # quatro áreas, como numa prova
+            r["area"] = ["natureza", "linguagens", "humanas", "matematica"][r["number"] % 4]
+            r["subject"], r["topic"] = {
+                "natureza": ("biologia", "ecologia"),
+                "linguagens": ("portugues", "interpretacao"),
+                "humanas": ("historia", "era-vargas"),
+                "matematica": ("matematica", "funcoes"),
+            }[r["area"]]
+        importers.import_prepared(session, rows)
+        session.commit()
+    service.clear_profile_cache()
+    goal = client.put("/v1/exams/goal", json=goal_body(course_id=UNIT_ID), headers=headers).json()
+    assert goal["exam_date"] == service.default_exam_date(exam="psum").isoformat()
+
+    home = client.get("/v1/exams/home", headers=headers).json()
+    assert home["today"]["kind"] == "diagnostic" and "PSUM" in home["today"]["why"]
+    assert home["estimate"]["method"] == "points" and home["estimate"]["max"] == 106
+
+    s = client.post("/v1/exams/sessions", json={"kind": "diagnostic"}, headers=headers).json()
+    areas = [q["area"] for q in s["questions"]]
+    assert areas.count("natureza") == 6 and areas.count("matematica") == 1 and len(areas) == 12
+    assert all(q["id"].startswith("unit-psum") for q in s["questions"])
+
+    with SessionLocal() as session:
+        session.execute(
+            delete(QuestionAttempt).where(QuestionAttempt.question_id.like("unit-psum-%"))
+        )
+        session.execute(delete(StudySession).where(StudySession.goal_id == goal["id"]))
+        session.execute(delete(ExamQuestion).where(ExamQuestion.exam == "psum"))
+        session.commit()
+    service.clear_profile_cache()
