@@ -288,11 +288,17 @@ import {
             >
               {{ busy() ? 'Corrigindo…' : 'Confirmar' }}
             </button>
-            <button type="button" class="tlink quiet center" (click)="blank()" [disabled]="busy()">
-              Deixar em branco
-            </button>
           }
-          <p class="keys muted tiny" aria-hidden="true">Teclas A–E escolhem · Enter confirma</p>
+          <div class="under">
+            @if (!answered()) {
+              <button type="button" class="tlink quiet" (click)="blank()" [disabled]="busy()">
+                Deixar em branco
+              </button>
+            } @else {
+              <span></span>
+            }
+            <span class="keys muted tiny" aria-hidden="true">A–E escolhem · Enter confirma</span>
+          </div>
         </div>
       }
     } @else if (failure()) {

@@ -203,14 +203,14 @@ small {
 
 .primary {
   width: 100%;
-  min-height: 48px;
+  min-height: var(--mn-cta-height);
   padding: 0 16px;
   background: var(--mn-accent);
   color: var(--mn-text-on-accent);
   border: 0;
   border-radius: var(--mn-radius-pill);
   font: inherit;
-  font-size: 15.5px;
+  font-size: var(--mn-cta-font);
   font-weight: 600;
   cursor: pointer;
 }

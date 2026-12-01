@@ -20,6 +20,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap');
 
 :root {
+  /* O botão principal de cada tela (K1): ocupa a largura da coluna de
+   * conteúdo, com esta altura. Pequeno e solto à esquerda, ele sumia. */
+  --mn-cta-height: 56px;
+  --mn-cta-font: 16px;
+
   /* Superfícies. Quase branco na tela, branco no card: a separação vem da
    * borda fina, não do contraste entre os dois fundos. */
   --mn-surface: #fafbfc;

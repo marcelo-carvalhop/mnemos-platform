@@ -201,7 +201,6 @@ import { ProvasApi, type Home, plural } from './provas-api';
     }
     .today .btn {
       margin-top: 4px;
-      max-width: 420px;
     }
     a.plain {
       color: var(--mn-text);

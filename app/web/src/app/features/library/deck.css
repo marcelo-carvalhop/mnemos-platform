@@ -369,6 +369,8 @@ h1 {
 }
 .editor-actions .primary {
   flex: 1 1 auto;
+  min-height: 52px;
+  font-size: 15.5px;
 }
 
 .gone {

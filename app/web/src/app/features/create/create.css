@@ -57,12 +57,13 @@ textarea:focus {
   align-items: center;
   justify-content: center;
   width: 100%;
-  padding: 16px;
+  min-height: var(--mn-cta-height);
+  padding: 0 16px;
   background: var(--mn-ai);
   color: var(--mn-text-on-hero);
   border: 0;
   border-radius: var(--mn-radius-pill);
-  font-size: 16px;
+  font-size: var(--mn-cta-font);
   font-weight: 600;
   text-decoration: none;
 }

@@ -7,8 +7,8 @@
  * nova.
  */
 :host {
-  --pv-tone: color-mix(in srgb, var(--mn-highlight) 13%, var(--mn-surface-raised));
-  --pv-tone-hover: color-mix(in srgb, var(--mn-highlight) 20%, var(--mn-surface-raised));
+  --pv-tone: color-mix(in srgb, var(--mn-highlight) 18%, var(--mn-surface-raised));
+  --pv-tone-hover: color-mix(in srgb, var(--mn-highlight) 26%, var(--mn-surface-raised));
   --pv-tone-ink: color-mix(in srgb, var(--mn-highlight) 55%, var(--mn-text));
   --pv-pick: color-mix(in srgb, var(--mn-highlight) 7%, var(--mn-surface-raised));
   --pv-line: color-mix(in srgb, var(--mn-line) 70%, var(--mn-surface-raised));
@@ -104,15 +104,16 @@ h2.t {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 50px;
+  width: 100%;
+  min-height: var(--mn-cta-height);
   padding: 0 22px;
   border: 0;
   border-radius: var(--mn-radius-pill);
   background: var(--pv-tone);
   color: var(--pv-tone-ink);
   font: inherit;
-  font-size: 15.5px;
-  font-weight: 500;
+  font-size: var(--mn-cta-font);
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
   box-sizing: border-box;
@@ -130,6 +131,7 @@ h2.t {
 }
 .btn.inline {
   display: inline-flex;
+  width: auto;
   min-height: 42px;
   padding: 0 18px;
   font-size: 14.5px;
@@ -415,9 +417,15 @@ button.row:hover {
 .foot {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin-top: 8px;
-  max-width: 420px;
+}
+/* A linha embaixo do botão: a ação secundária à esquerda, a dica à direita. */
+.foot .under {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
 }
 @media (max-width: 900px) {
   .foot {
@@ -425,7 +433,6 @@ button.row:hover {
     bottom: calc(64px + env(safe-area-inset-bottom, 0px));
     margin: 0 -18px;
     padding: 14px 18px 16px;
-    max-width: none;
     background: var(--mn-surface);
     border-top: 1px solid var(--pv-line);
     z-index: 3;

@@ -109,8 +109,16 @@ h1 {
   line-height: 1.6;
 }
 .primary {
-  display: inline-block;
-  padding: 12px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 420px;
+  min-height: var(--mn-cta-height);
+  margin-inline: auto;
+  box-sizing: border-box;
+  font-size: var(--mn-cta-font);
+  padding: 0 22px;
   background: var(--mn-accent);
   color: var(--mn-text-on-accent);
   border-radius: var(--mn-radius-pill);

@@ -169,25 +169,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  align-self: flex-start;
-  min-height: 46px;
+  align-self: stretch;
+  min-height: var(--mn-cta-height);
   margin-top: var(--mn-gap-4);
   background: var(--mn-accent);
   color: var(--mn-text-on-accent);
   border-radius: var(--mn-radius-pill);
   padding: 0 24px;
-  font-size: 15px;
+  font-size: var(--mn-cta-font);
   font-weight: 600;
   text-decoration: none;
 }
 .cta:hover {
   background: var(--mn-accent-hover);
-}
-@media (max-width: 620px) {
-  .cta {
-    align-self: stretch;
-    min-height: 50px;
-  }
 }
 
 /* --- ladrilhos ------------------------------------------------------------ */
