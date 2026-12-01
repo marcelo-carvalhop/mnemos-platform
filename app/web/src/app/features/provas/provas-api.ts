@@ -348,11 +348,16 @@ export function blocks(markdown: string | null | undefined): Block[] {
   return out;
 }
 
-function clean(text: string): string {
+/**
+ * Tira a marcação do markdown e deixa o texto: a ênfase (`*x*`, `_x_`) some,
+ * os escapes (`\[...\]`) voltam a ser o caractere, e os títulos perdem o `#`.
+ */
+export function clean(text: string): string {
   return text
     .replace(/\*\*|__/g, '')
-    .replace(/(^|\s)[*_](\S)/g, '$1$2')
-    .replace(/(\S)[*_](\s|$)/g, '$1$2')
+    .replace(/(^|[\s("“'])[*_](?=\S)/gm, '$1')
+    .replace(/(\S)[*_](?=[\s,.;:!?)"”']|$)/gm, '$1')
+    .replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, '$1')
     .replace(/^#+\s*/gm, '')
     .replace(/[ \t]+\n/g, '\n')
     .trim();
