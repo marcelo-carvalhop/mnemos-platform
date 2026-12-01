@@ -106,7 +106,7 @@ import { ProvasApi, type Home, plural } from './provas-api';
             }
           } @else {
             <p class="muted">
-              Aparece depois de umas {{ h.estimate.answered < 20 ? 20 : 5 }} questões em cada área.
+              Aparece depois de 5 questões em cada área.
               @if (h.estimate.cutoff) {
                 Meta: {{ h.estimate.cutoff | number: '1.0-0' }}.
               }

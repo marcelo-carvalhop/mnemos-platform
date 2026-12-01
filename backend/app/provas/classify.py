@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import ExamQuestion
 from app.provas import taxonomy
+from app.provas.importers import repo_url
 
 logger = logging.getLogger(__name__)
 
@@ -98,8 +99,8 @@ def public_image(url: str | None) -> str | None:
         return None
     prefix = get_settings().media_url_prefix.rstrip("/") + "/enem/"
     if url.startswith(prefix):
-        return "https://enem.dev/" + url[len(prefix) :]
-    return url if url.startswith("http") else None
+        url = "https://enem.dev/" + url[len(prefix) :]
+    return repo_url(url) if url.startswith("http") else None
 
 
 def _topics_text(area: str) -> str:

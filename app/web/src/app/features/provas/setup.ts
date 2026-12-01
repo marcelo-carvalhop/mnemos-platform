@@ -391,11 +391,7 @@ const MIN_BUILD_MS = 3800;
               <p class="eyebrow">Seu plano está pronto</p>
               <h1 class="t">{{ plural(p.days_left, 'dia', 'dias') }} até o Enem</h1>
               <p class="sub">
-                Meta: {{ course()?.name }} na {{ course()?.institution_short }}
-                @if (p.cutoff) {
-                  , corte de referência perto de {{ p.cutoff | number: '1.0-0' }}
-                }
-                .
+                {{ metaLine(p.cutoff) }}
                 @if (p.exam_date_estimated) {
                   <span class="muted">Data prevista; atualizamos quando sair o edital.</span>
                 }
@@ -791,6 +787,13 @@ export class ProvasSetup {
     this.course.set(null);
     this.query.set('');
     this.searched.set(false);
+  }
+
+  protected metaLine(cutoff: number | null): string {
+    const c = this.course();
+    if (!c) return '';
+    const cut = cutoff ? `, corte de referência perto de ${Math.round(cutoff)}` : '';
+    return `Meta: ${c.name} na ${c.institution_short}${cut}.`;
   }
 
   protected cutoffOf(c: Course): number | null {

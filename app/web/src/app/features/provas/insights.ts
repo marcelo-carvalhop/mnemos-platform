@@ -61,11 +61,13 @@ async function startTopic(api: ProvasApi, router: Router, topic: string): Promis
           </p>
         </section>
 
-        @if (p.subjects.length) {
+        @if (shares().length) {
           <section class="sec">
-            <p class="eyebrow">Quanto cada matéria cai</p>
+            <p class="eyebrow">
+              {{ bySubject() ? 'Quanto cada matéria cai' : 'Quanto cada área cai' }}
+            </p>
             <div class="tile bars">
-              @for (s of p.subjects; track s.key) {
+              @for (s of shares(); track s.key) {
                 <div class="bar">
                   <span>{{ s.name }}</span>
                   <i
@@ -173,9 +175,18 @@ export class ProvasProfile {
   protected readonly p = signal<ExamProfile | null>(null);
   protected readonly failure = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly maxSubject = computed(() =>
-    Math.max(1, ...(this.p()?.subjects ?? []).map((s) => s.share)),
-  );
+  /** Por matéria só depois que a maior parte das questões tem matéria; antes,
+   * só Matemática e as línguas têm (a área já decide), e a lista mentiria. */
+  protected readonly bySubject = computed(() => {
+    const p = this.p();
+    return !!p && p.classified >= p.questions / 2;
+  });
+  protected readonly shares = computed(() => {
+    const p = this.p();
+    if (!p) return [];
+    return this.bySubject() ? p.subjects : p.areas;
+  });
+  protected readonly maxSubject = computed(() => Math.max(1, ...this.shares().map((s) => s.share)));
 
   constructor() {
     this.api.profile().then(

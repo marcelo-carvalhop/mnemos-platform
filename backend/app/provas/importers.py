@@ -37,6 +37,21 @@ from app.provas.taxonomy import default_subject
 logger = logging.getLogger(__name__)
 
 ENEM_API = "https://api.enem.dev/v1"
+# Os mesmos dados da API, como arquivos no repositório do projeto (GPL-2.0,
+# dados públicos do Inep). Sem o limite de pedidos da API, e fixado num commit.
+ENEM_REPO = (
+    "https://raw.githubusercontent.com/yunger7/enem-api/"
+    "938c56fbd3b391e03d93316c920a90c3e54842e5/public"
+)
+
+
+def repo_url(url: str) -> str:
+    """A imagem do enem.dev no repositório (mesmo caminho)."""
+    if url.startswith("https://enem.dev/"):
+        return f"{ENEM_REPO}/{url[len('https://enem.dev/') :]}"
+    return url
+
+
 # Fixado num commit: os dados não mudam por baixo de uma importação.
 SISU_GRADES_URL = (
     "https://raw.githubusercontent.com/maiakanegae/sisu-data/"
@@ -191,7 +206,7 @@ def _mirror(client: httpx.Client | None, url: str | None) -> str | None:
     if target.exists() and target.stat().st_size > 0:
         return local
     try:
-        response = client.get(url, timeout=60)
+        response = client.get(repo_url(url), timeout=60)
         response.raise_for_status()
     except httpx.HTTPError as exc:
         logger.warning("image %s not mirrored: %s", url, exc)
@@ -330,6 +345,23 @@ def _fetch_pages(http: httpx.Client, year: int, language: str | None) -> list[di
         offset += 50
 
 
+def fetch_enem_year_repo(year: int, http: httpx.Client) -> list[dict]:
+    """A prova inteira a partir dos arquivos do repositório: o índice do ano
+    lista as questões (com a língua) e cada uma tem o seu details.json."""
+    index = http.get(f"{ENEM_REPO}/{year}/details.json", timeout=60)
+    index.raise_for_status()
+    out: list[dict] = []
+    for entry in index.json().get("questions") or []:
+        folder = str(entry["index"]) + (f"-{entry['language']}" if entry.get("language") else "")
+        response = http.get(f"{ENEM_REPO}/{year}/questions/{folder}/details.json", timeout=60)
+        if response.status_code == 404:
+            logger.warning("enem %s questão %s sem arquivo", year, folder)
+            continue
+        response.raise_for_status()
+        out.append(response.json())
+    return out
+
+
 def fetch_enem_year(year: int, http: httpx.Client) -> list[dict]:
     """A prova inteira com as duas línguas estrangeiras. Sem `language` a API
     devolve só a versão em espanhol das cinco questões de língua; as de inglês
@@ -351,7 +383,7 @@ def import_enem(session: Session, years: Iterable[int], *, images: bool = True) 
     with httpx.Client(headers={"User-Agent": "mnemos-importer"}, follow_redirects=True) as http:
         for year in years:
             try:
-                raws = fetch_enem_year(year, http)
+                raws = fetch_enem_year_repo(year, http)
             except httpx.HTTPError as exc:
                 logger.warning("enem %s não importado: %s", year, exc)
                 continue
