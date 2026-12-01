@@ -335,7 +335,14 @@ def fetch_enem_year(year: int, http: httpx.Client) -> list[dict]:
     devolve só a versão em espanhol das cinco questões de língua; as de inglês
     vêm num pedido à parte."""
     out = _fetch_pages(http, year, None)
-    out += [q for q in _fetch_pages(http, year, "ingles") if q.get("language") == "ingles"]
+    try:
+        english = _fetch_pages(http, year, "ingles")
+    except httpx.HTTPStatusError as exc:
+        # 2009 não teve língua estrangeira: a API recusa o filtro.
+        if exc.response.status_code != 400:
+            raise
+        english = []
+    out += [q for q in english if q.get("language") == "ingles"]
     return out
 
 
@@ -343,10 +350,15 @@ def import_enem(session: Session, years: Iterable[int], *, images: bool = True) 
     done: dict[int, int] = {}
     with httpx.Client(headers={"User-Agent": "mnemos-importer"}, follow_redirects=True) as http:
         for year in years:
+            try:
+                raws = fetch_enem_year(year, http)
+            except httpx.HTTPError as exc:
+                logger.warning("enem %s não importado: %s", year, exc)
+                continue
             # A paginação do enem.dev repete a questão da borda de cada página
             # (50, 100, 150): fica uma por id.
             parsed: dict[str, dict] = {}
-            for raw in fetch_enem_year(year, http):
+            for raw in raws:
                 q = parse_enem_question(raw, http if images else None)
                 if q is not None:
                     parsed[q["id"]] = q
