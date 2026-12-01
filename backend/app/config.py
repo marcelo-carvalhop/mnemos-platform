@@ -94,11 +94,11 @@ class Settings(BaseSettings):
     chat_requests_per_minute: int = 8
     chat_requests_per_day: int = 100
 
-    # Login waits for the address to answer the link we send. Off in tests and
-    # local development, where the link is only logged.
+    # Login waits for the person to type the 6-digit code we email. Off in
+    # tests and local development, where the code is only logged.
     require_email_verification: bool = False
 
-    # Where the confirmation link points: the web app's /confirmar route.
+    # The web app, for links in emails (the password reset).
     public_web_url: str = "http://localhost:4200"
 
     # Outgoing mail. Without SMTP_HOST the link is written to the log instead,

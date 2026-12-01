@@ -13,7 +13,7 @@ import '../ui/ui.dart';
 /// Num servidor aberto o app nunca mostra esta tela: a conta nasce anônima e
 /// presa ao aparelho (§8.1). Um servidor com `INVITE_CODE` recusa isso com
 /// `account_required`, e então a pessoa entra com e-mail e senha — criados com
-/// o código de convite e confirmados pelo link que chega por e-mail.
+/// o código de convite e confirmados pelo código de 6 dígitos do e-mail.
 ///
 /// Cards criados aqui e nunca sincronizados vão para a conta na primeira
 /// sincronização. Os que já pertencem a outra conta (a anônima de antes do
@@ -38,6 +38,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _invite = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _code = TextEditingController();
 
   _Mode _mode = _Mode.signIn;
   bool _busy = false;
@@ -52,7 +53,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   void initState() {
     super.initState();
-    for (final c in [_invite, _email, _password]) {
+    for (final c in [_invite, _email, _password, _code]) {
       c.addListener(() => setState(() {}));
     }
     ref
@@ -69,8 +70,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     _invite.dispose();
     _email.dispose();
     _password.dispose();
+    _code.dispose();
     super.dispose();
   }
+
+  bool get _codeReady => _code.text.replaceAll(RegExp(r'\D'), '').length == 6;
 
   bool get _valid =>
       _email.text.contains('@') &&
@@ -132,7 +136,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     } on Offline {
       _fail('Sem conexão com o servidor. Tente de novo.');
     } on ApiException catch (e) {
-      _unconfirmed = e.detail == 'email_not_verified';
+      if (e.detail == 'email_not_verified') {
+        // Conta criada e nunca confirmada: vai para o código e manda um novo
+        // (o de antes pode ter vencido).
+        setState(() {
+          _busy = false;
+          _mode = _Mode.sent;
+        });
+        await _resend();
+        return;
+      }
       _fail(_explain(e));
     } on Object {
       _fail(
@@ -148,7 +161,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       return 'Esse código de convite não confere.';
     }
     if (e.detail == 'email_not_verified') {
-      return 'Falta confirmar o e-mail. Abra o link que mandamos quando você criou a conta.';
+      return 'Falta confirmar o e-mail com o código que mandamos.';
     }
     if (e.statusCode == 409) return 'Já existe uma conta com este e-mail.';
     if (e.statusCode == 401 || e.statusCode == 403) {
@@ -176,7 +189,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     if (!email.contains('@')) {
       setState(() {
         _notice = null;
-        _problem = 'Digite o e-mail da sua conta e toque de novo em "Esqueci minha senha".';
+        _problem =
+            'Digite o e-mail da sua conta e toque de novo em "Esqueci minha senha".';
       });
       return;
     }
@@ -217,7 +231,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         _problem = null;
         _unconfirmed = false;
         _notice =
-            'Se houver uma confirmação pendente para $email, um link novo está a caminho.';
+            'Um código novo está a caminho de $email. Pode levar um minuto.';
       });
     } on Offline {
       setState(() => _problem = 'Sem conexão com o servidor. Tente de novo.');
@@ -259,13 +273,49 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     );
   }
 
+  Future<void> _confirmCode() async {
+    if (!_codeReady || _busy) return;
+    setState(() {
+      _busy = true;
+      _problem = null;
+      _notice = null;
+    });
+    try {
+      final deviceId = await ref.read(deviceIdProvider.future);
+      final userId = await ref
+          .read(authApiProvider)
+          .confirmCode(
+            email: _email.text.trim(),
+            code: _code.text,
+            deviceId: deviceId,
+          );
+      await ref.read(syncClientProvider).adoptAccount(userId);
+      widget.onSignedIn();
+    } on Offline {
+      _fail('Sem conexão com o servidor. Tente de novo.');
+    } on ApiException catch (e) {
+      _fail(switch (e.detail) {
+        'code_expired' => 'Esse código venceu. Mande outro código.',
+        'code_attempts' =>
+          'Foram muitas tentativas com esse código. Mande um código novo.',
+        'code_invalid' => 'Esse código não confere. Confira o e-mail.',
+        _ =>
+          e.isTransient
+              ? 'O servidor tropeçou. Tente de novo em instantes.'
+              : 'Não consegui confirmar agora. Tente de novo.',
+      });
+    } on Object {
+      _fail('Não consegui confirmar agora. Tente de novo.');
+    }
+  }
+
   List<Widget> _sent() => [
     const Text('Confirme seu e-mail', style: MnemosText.screenTitleWrapped),
     const SizedBox(height: 10),
     Text.rich(
       TextSpan(
         children: [
-          const TextSpan(text: 'Mandamos um link para '),
+          const TextSpan(text: 'Mandamos um código de 6 dígitos para '),
           TextSpan(
             text: _email.text.trim(),
             style: const TextStyle(
@@ -273,10 +323,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               color: MnemosColors.ink,
             ),
           ),
-          const TextSpan(
-            text:
-                '. Abra o e-mail, toque em Confirmar e-mail e volte aqui para entrar.',
-          ),
+          const TextSpan(text: '. Digite-o aqui para ativar a conta.'),
         ],
       ),
       style: MnemosText.bodyLong.copyWith(
@@ -284,30 +331,45 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         color: MnemosColors.muted,
       ),
     ),
-    const SizedBox(height: 10),
-    const Text(
-      'Não chegou em um minuto? Olhe o spam ou peça outro link.',
-      style: MnemosText.bodySmall,
-    ),
     const SizedBox(height: 24),
+    _Field(
+      label: 'Código',
+      controller: _code,
+      enabled: !_busy,
+      keyboardType: TextInputType.number,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      onSubmitted: (_) => _confirmCode(),
+    ),
+    const SizedBox(height: 16),
     if (_notice != null) ...[_Note(_notice!), const SizedBox(height: 14)],
     if (_problem != null) ...[
       _Note(_problem!, problem: true),
       const SizedBox(height: 14),
     ],
     FilledButton(
-      onPressed: _busy
-          ? null
-          : () {
-              _password.clear();
-              _switch(_Mode.signIn);
-            },
-      child: const Text('Já confirmei, entrar'),
+      onPressed: _busy || !_codeReady ? null : _confirmCode,
+      child: Text(_busy ? 'Um momento…' : 'Confirmar e entrar'),
     ),
     const SizedBox(height: 10),
     OutlinedButton(
       onPressed: _busy ? null : _resend,
-      child: const Text('Mandar o link de novo'),
+      child: const Text('Mandar outro código'),
+    ),
+    const SizedBox(height: 6),
+    const Text(
+      'Não chegou em um minuto? Olhe o spam.',
+      style: MnemosText.bodySmall,
+      textAlign: TextAlign.center,
+    ),
+    const SizedBox(height: 8),
+    TextButton(
+      onPressed: _busy
+          ? null
+          : () {
+              _code.clear();
+              _switch(_Mode.create);
+            },
+      child: const Text('E-mail errado? Trocar'),
     ),
   ];
 

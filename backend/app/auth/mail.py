@@ -1,9 +1,9 @@
-"""Confirmation email. No FastAPI here (§4.2).
+"""Confirmation and password-reset emails. No FastAPI here (§4.2).
 
 Plain SMTP with STARTTLS, which is what Gmail's app passwords and every
 transactional provider speak, so changing provider is a change of four
-environment variables and no code. Without SMTP_HOST the link is logged: local
-development needs the link, not a mail server.
+environment variables and no code. Without SMTP_HOST the code (or link) is
+logged: local development needs it, not a mail server.
 """
 
 from __future__ import annotations
@@ -19,11 +19,6 @@ from app.config import get_settings
 log = logging.getLogger("app.auth.mail")
 
 
-def verification_link(token: str) -> str:
-    base = get_settings().public_web_url.rstrip("/")
-    return f"{base}/confirmar?token={quote(token)}"
-
-
 _WRAP = (
     "font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"
     "max-width:480px;margin:0 auto;padding:32px 24px;color:#1d1b18"
@@ -32,14 +27,19 @@ _BUTTON = (
     "display:inline-block;background:#1d1b18;color:#fff;text-decoration:none;"
     "padding:12px 22px;border-radius:10px;font-size:15px;font-weight:600"
 )
+_CODE = (
+    "display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;"
+    "font-size:32px;font-weight:600;letter-spacing:8px;padding:14px 20px;"
+    "border-radius:12px;background:#eff3fa;color:#0f1c3d"
+)
 _HTML = (
     f'<div style="{_WRAP}">'
-    '<p style="font-size:20px;font-weight:600;margin:0 0 16px">Confirme seu e-mail</p>'
-    '<p style="font-size:15px;line-height:1.55;margin:0 0 24px">'
-    "Para ativar sua conta no Mnemos, toque no botão abaixo.</p>"
-    f'<p style="margin:0 0 28px"><a href="{{link}}" style="{_BUTTON}">Confirmar e-mail</a></p>'
+    '<p style="font-size:20px;font-weight:600;margin:0 0 16px">Seu código do Mnemos</p>'
+    '<p style="font-size:15px;line-height:1.55;margin:0 0 20px">'
+    "Para confirmar seu e-mail e ativar a conta, digite este código no Mnemos:</p>"
+    f'<p style="margin:0 0 24px"><span style="{_CODE}">{{code}}</span></p>'
     '<p style="font-size:13px;line-height:1.5;color:#6b665e;margin:0">'
-    "O link vale por 7 dias. Se você não criou esta conta, ignore este e-mail.</p>"
+    "O código vale por 30 minutos. Se você não criou esta conta, ignore este e-mail.</p>"
     "</div>"
 )
 
@@ -56,18 +56,19 @@ def sender() -> str:
     return formataddr(("Mnemos", address))
 
 
-def _message(to: str, link: str) -> EmailMessage:
+def _message(to: str, code: str) -> EmailMessage:
     msg = EmailMessage()
-    msg["Subject"] = "Confirme seu e-mail no Mnemos"
+    # O código no assunto: dá para ler na notificação, sem abrir o e-mail.
+    msg["Subject"] = f"{code} é o seu código do Mnemos"
     msg["From"] = sender()
     msg["To"] = to
     msg.set_content(
         "Olá!\n\n"
-        "Para ativar sua conta no Mnemos, abra o link abaixo:\n\n"
-        f"{link}\n\n"
-        "O link vale por 7 dias. Se você não criou esta conta, ignore este e-mail.\n"
+        "Para confirmar seu e-mail e ativar a conta, digite este código no Mnemos:\n\n"
+        f"    {code}\n\n"
+        "O código vale por 30 minutos. Se você não criou esta conta, ignore este e-mail.\n"
     )
-    msg.add_alternative(_HTML.format(link=link), subtype="html")
+    msg.add_alternative(_HTML.format(code=code), subtype="html")
     return msg
 
 
@@ -124,15 +125,14 @@ def send_password_reset(to: str, token: str) -> None:
         log.exception("could not send the password reset email to %s", to)
 
 
-def send_verification(to: str, token: str) -> None:
+def send_verification(to: str, code: str) -> None:
     """Runs after the response (a background task): a slow or failing SMTP
     server must not turn a successful signup into an error. Failures are
-    logged; the person can ask for the link again."""
+    logged; the person can ask for a new code."""
     settings = get_settings()
-    link = verification_link(token)
 
     if not settings.smtp_host:
-        log.warning("SMTP not configured; confirmation link for %s: %s", to, link)
+        log.warning("SMTP not configured; confirmation code for %s: %s", to, code)
         return
 
     try:
@@ -140,7 +140,7 @@ def send_verification(to: str, token: str) -> None:
             smtp.starttls()
             if settings.smtp_user:
                 smtp.login(settings.smtp_user, settings.smtp_password)
-            smtp.send_message(_message(to, link))
+            smtp.send_message(_message(to, code))
         log.info("confirmation email sent to %s", to)
     except (smtplib.SMTPException, OSError):
         log.exception("could not send the confirmation email to %s", to)

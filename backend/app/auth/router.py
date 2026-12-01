@@ -15,6 +15,7 @@ from app.auth.service import (
     AccountRequired,
     AttestationRequired,
     AuthError,
+    CodeRefused,
     EmailNotVerified,
     InviteInvalid,
     TokenReuseDetected,
@@ -105,16 +106,15 @@ class RegisterResponse(BaseModel):
     tokens: TokenResponse | None = None
 
 
-class VerifyEmailRequest(BaseModel):
-    token: str
-    device_id: str | None = Field(
-        default=None, description="Signs this client in once the address is confirmed."
-    )
+class VerifyCodeRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=12, description="The 6 digits from the email.")
+    device_id: str = Field(description="Signed in once the address is confirmed.")
 
 
-class VerifyEmailResponse(BaseModel):
+class VerifyCodeResponse(BaseModel):
     email: str
-    tokens: TokenResponse | None = None
+    tokens: TokenResponse
 
 
 class ResendVerificationRequest(BaseModel):
@@ -280,7 +280,7 @@ def register(
     body: RegisterRequest, session: DbSession, background: BackgroundTasks
 ) -> RegisterResponse:
     """The invite-only way in. With confirmation on, nothing is signed in
-    until the emailed link is opened; the response says so."""
+    until the emailed code is typed back (/verify-code); the response says so."""
     _email_signup_open()
     try:
         result = service.register(
@@ -298,10 +298,10 @@ def register(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     session.commit()
 
-    if result.verification_token is not None:
+    if result.verification_code is not None:
         # After the commit and after the response: the email carries a token
         # that must already be valid, and SMTP latency is not the client's.
-        background.add_task(mail.send_verification, result.email, result.verification_token)
+        background.add_task(mail.send_verification, result.email, result.verification_code)
         return RegisterResponse(status="verification_sent", email=result.email)
     assert result.pair is not None
     return RegisterResponse(
@@ -310,18 +310,24 @@ def register(
 
 
 @router.post(
-    "/verify-email",
-    operation_id="verifyEmail",
-    response_model=VerifyEmailResponse,
-    summary="Confirm the address from the emailed link",
+    "/verify-code",
+    operation_id="verifyCode",
+    response_model=VerifyCodeResponse,
+    summary="Confirm the address with the emailed code and sign in",
 )
-def verify_email(body: VerifyEmailRequest, session: DbSession) -> VerifyEmailResponse:
+def verify_code(body: VerifyCodeRequest, session: DbSession) -> VerifyCodeResponse:
+    """400 with `code_invalid`, `code_expired` or `code_attempts` (too many
+    wrong codes: ask for a new one)."""
     try:
-        email, pair = service.verify_email(session, token=body.token, device_id=body.device_id)
-    except AuthError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        email, pair = service.verify_code(
+            session, email=body.email, code=body.code, device_id=body.device_id
+        )
+    except CodeRefused as exc:
+        # The wrong attempt has to stick, or the limit limits nothing.
+        session.commit()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.reason) from exc
     session.commit()
-    return VerifyEmailResponse(email=email, tokens=_as_response(pair) if pair else None)
+    return VerifyCodeResponse(email=email, tokens=_as_response(pair))
 
 
 @router.post(
@@ -364,7 +370,7 @@ def reset_password(body: ResetPasswordRequest, session: DbSession) -> TokenRespo
     operation_id="resendVerification",
     response_model=ResendVerificationResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Send the confirmation link again",
+    summary="Send a new confirmation code",
 )
 def resend_verification(
     body: ResendVerificationRequest, session: DbSession, background: BackgroundTasks

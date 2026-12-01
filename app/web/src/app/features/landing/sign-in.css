@@ -355,3 +355,11 @@ small {
     font-size: 14px;
   }
 }
+
+/* O código de 6 dígitos: grande, espaçado, fácil de conferir com o e-mail. */
+input.code {
+  font-family: var(--mn-font-mono);
+  font-size: 24px;
+  letter-spacing: 0.35em;
+  text-align: center;
+}

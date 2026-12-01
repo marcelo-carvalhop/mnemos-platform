@@ -57,6 +57,15 @@ class EmailNotVerified(AuthError):
     """The password is right but the address never answered the link."""
 
 
+class CodeRefused(AuthError):
+    """The confirmation code did not open the account. `reason` is what the
+    client shows: `code_invalid`, `code_expired` or `code_attempts`."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 class AccountRequired(AuthError):
     """Invite-only mode refuses anonymous accounts: only someone who signed up
     with the invite code and an email address gets in."""
@@ -68,9 +77,12 @@ class AttestationRequired(AuthError):
     attestation is what makes that identity survive a reinstall."""
 
 
-# A confirmation link outlives a weekend away from the inbox, and no more.
-VERIFICATION_TTL = timedelta(days=7)
-# Asking for the link again sooner than this sends nothing: a button pressed
+# The confirmation code is typed in the same sitting: half an hour is plenty,
+# and short enough that a leaked email is soon worthless.
+VERIFICATION_TTL = timedelta(minutes=30)
+# Wrong codes allowed against one code before it dies (one in a million each).
+MAX_CODE_ATTEMPTS = 5
+# Asking for a code again sooner than this sends nothing: a button pressed
 # five times should not be five emails.
 RESEND_INTERVAL = timedelta(seconds=60)
 # A reset link is a key to the account: short-lived, single use.
@@ -382,7 +394,7 @@ class Registration:
 
     email: str
     pair: TokenPair | None
-    verification_token: str | None
+    verification_code: str | None
 
 
 def invite_codes() -> list[str]:
@@ -458,11 +470,19 @@ def find_invite(session: Session, given: str | None, *, now: datetime) -> Invite
     return invite
 
 
+def _code_hash(user_id: str, code: str) -> str:
+    # Salted with the account: the same six digits on two accounts do not
+    # share a hash.
+    return _hash_token(f"{user_id}:{code}")
+
+
 def _new_verification(user: User, now: datetime) -> str:
-    token = secrets.token_urlsafe(32)
-    user.email_verification_hash = _hash_token(token)
+    """A fresh 6-digit code for the address. Replaces any earlier one."""
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    user.email_verification_hash = _code_hash(user.id, code)
     user.email_verification_sent_at = now
-    return token
+    user.email_verification_attempts = 0
+    return code
 
 
 def register(
@@ -501,19 +521,20 @@ def register(
         if not settings.require_email_verification or user.email_verified_at is not None:
             raise AuthError("email already registered")
         # Signed up before and never confirmed — typically a lost email or a
-        # mistyped password. Take the new password and send a fresh link; the
-        # old link stops working, so only the latest attempt can be confirmed.
+        # mistyped password. Take the new password and send a fresh code; the
+        # old code stops working, so only the latest attempt can be confirmed.
         user.password_hash = hash_password(password)
         user.invite_id = invite_id or user.invite_id
         token = _new_verification(user, now)
         session.flush()
-        return Registration(email=email, pair=None, verification_token=token)
+        return Registration(email=email, pair=None, verification_code=token)
 
     user = User(
         id=secrets.token_hex(18),
         email=email,
         password_hash=hash_password(password),
         email_verified_at=None if settings.require_email_verification else now,
+        email_verification_attempts=0,
         invite_id=invite_id,
     )
     session.add(user)
@@ -526,37 +547,53 @@ def register(
         raise AuthError("email already registered") from exc
 
     if token is not None:
-        return Registration(email=email, pair=None, verification_token=token)
+        return Registration(email=email, pair=None, verification_code=token)
     return Registration(
-        email=email, pair=_issue_pair(session, user.id, device_id, now), verification_token=None
+        email=email, pair=_issue_pair(session, user.id, device_id, now), verification_code=None
     )
 
 
-def verify_email(
+def verify_code(
     session: Session,
     *,
-    token: str,
-    device_id: str | None = None,
+    email: str,
+    code: str,
+    device_id: str,
     now: datetime | None = None,
-) -> tuple[str, TokenPair | None]:
-    """Confirms the address behind a link. With a `device_id`, the browser
-    that opened the link is signed in too — the link is proof of the inbox,
-    and the inbox is what a password reset would trust anyway."""
+) -> tuple[str, TokenPair]:
+    """Confirms the address with the emailed code and signs this client in:
+    the code is proof of the inbox, which is what a password reset trusts too.
+
+    Raises CodeRefused. A wrong code counts as an attempt (the caller commits
+    before answering, so the count sticks); after MAX_CODE_ATTEMPTS the code
+    dies and only a new one works. An unknown or already confirmed address
+    answers like a wrong code, so this does not reveal who is pending."""
     now = now or datetime.now(UTC)
+    digits = "".join(ch for ch in code if ch.isdigit())
     user = session.execute(
-        select(User).where(User.email_verification_hash == _hash_token(token))
+        select(User).where(User.email == email.strip().lower())
     ).scalar_one_or_none()
-    if user is None or user.email is None:
-        raise AuthError("invalid or already used link")
+    if user is None or user.email_verified_at is not None or not user.email_verification_hash:
+        raise CodeRefused("code_invalid")
+    if user.email_verification_attempts >= MAX_CODE_ATTEMPTS:
+        raise CodeRefused("code_attempts")
     sent = user.email_verification_sent_at
     if sent is None or sent + VERIFICATION_TTL <= now:
-        raise AuthError("link expired")
+        raise CodeRefused("code_expired")
+    if len(digits) != 6 or not hmac.compare_digest(
+        _code_hash(user.id, digits), user.email_verification_hash
+    ):
+        user.email_verification_attempts += 1
+        session.flush()
+        if user.email_verification_attempts >= MAX_CODE_ATTEMPTS:
+            raise CodeRefused("code_attempts")
+        raise CodeRefused("code_invalid")
 
     user.email_verified_at = now
     user.email_verification_hash = None
+    user.email_verification_attempts = 0
     session.flush()
-    pair = _issue_pair(session, user.id, device_id, now) if device_id else None
-    return user.email, pair
+    return user.email, _issue_pair(session, user.id, device_id, now)
 
 
 def request_password_reset(
@@ -623,7 +660,7 @@ def reset_password(
 
 
 def resend_verification(session: Session, *, email: str, now: datetime | None = None) -> str | None:
-    """A fresh link for an unconfirmed address, or None. The caller answers
+    """A fresh code for an unconfirmed address, or None. The caller answers
     the same either way, so this does not reveal who is registered."""
     now = now or datetime.now(UTC)
     user = session.execute(

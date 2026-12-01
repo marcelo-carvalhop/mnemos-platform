@@ -37,7 +37,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     '/v1/auth/refresh',
     '/v1/auth/challenge',
     '/v1/auth/register',
-    '/v1/auth/verify-email',
+    '/v1/auth/verify-code',
     '/v1/auth/resend-verification',
     '/v1/auth/options',
   ].some((path) => req.url.includes(path));

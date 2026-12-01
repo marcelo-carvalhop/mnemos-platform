@@ -80,7 +80,8 @@ export class Session {
    * O caminho antigo — registrar o navegador como aparelho anônimo e depois
    * anexar credenciais — não existe num servidor só para convidados: ele
    * recusa contas anônimas. Com confirmação de e-mail ligada, nada entra
-   * aqui: a sessão nasce quando a pessoa abre o link (`confirmEmail`).
+   * aqui: a sessão nasce quando a pessoa digita o código do e-mail
+   * (`confirmCode`).
    */
   async signUp(email: string, password: string, inviteCode = ''): Promise<SignUpOutcome> {
     const result = await this.post<RegisterResponse>('/v1/auth/register', {
@@ -97,15 +98,17 @@ export class Session {
   }
 
   /**
-   * Abre o link do e-mail. O link prova a caixa de entrada, então o navegador
-   * que o abriu já sai com sessão — sem pedir a senha de novo.
+   * Confirma o e-mail com o código de 6 dígitos. O código prova a caixa de
+   * entrada, então este navegador já sai com sessão, sem pedir a senha de novo.
+   * Recusado: `code_invalid`, `code_expired` ou `code_attempts` (ApiError).
    */
-  async confirmEmail(token: string): Promise<void> {
-    const result = await this.post<{ email: string; tokens: TokenPair | null }>(
-      '/v1/auth/verify-email',
-      { token, device_id: this.deviceId },
-    );
-    if (result.tokens) this.store(result.tokens);
+  async confirmCode(email: string, code: string): Promise<void> {
+    const result = await this.post<{ email: string; tokens: TokenPair }>('/v1/auth/verify-code', {
+      email,
+      code,
+      device_id: this.deviceId,
+    });
+    this.store(result.tokens);
   }
 
   /** A mesma resposta para qualquer e-mail: não revela quem tem conta. */

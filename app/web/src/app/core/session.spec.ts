@@ -72,11 +72,15 @@ describe('Session', () => {
     expect(session.token()).toBe('access-1');
   });
 
-  it('abrir o link de confirmação entra neste navegador', async () => {
-    const done = session.confirmEmail('tok');
+  it('digitar o código do e-mail entra neste navegador', async () => {
+    const done = session.confirmCode('a@b.com', '042917');
 
-    const verify = http.expectOne('/api/v1/auth/verify-email');
-    expect(verify.request.body).toEqual({ token: 'tok', device_id: session.deviceId });
+    const verify = http.expectOne('/api/v1/auth/verify-code');
+    expect(verify.request.body).toEqual({
+      email: 'a@b.com',
+      code: '042917',
+      device_id: session.deviceId,
+    });
     verify.flush({ email: 'a@b.com', tokens: pair(3) });
 
     await done;

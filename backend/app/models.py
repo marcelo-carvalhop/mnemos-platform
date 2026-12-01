@@ -48,17 +48,22 @@ class User(Base):
     # first launch, it simply has no way to sign in yet.
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
-    # Null until the address answers the link we sent. With
+    # Null until the person types the code we emailed. With
     # REQUIRE_EMAIL_VERIFICATION on, login refuses until then; accounts that
     # had an email before confirmation existed were marked confirmed (0012).
     email_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    # SHA-256 of the one outstanding link, like refresh tokens: the raw token
-    # only ever exists in the email.
+    # SHA-256 of the one outstanding 6-digit code (salted with the user id):
+    # the code itself only ever exists in the email.
     email_verification_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     email_verification_sent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    # Wrong codes typed against the outstanding one. A million codes is a
+    # small space: after a few misses the code dies and a new one is needed.
+    email_verification_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
     # "Esqueci minha senha": the hash of the one outstanding reset link, like
     # the confirmation link above. Single use; a new request replaces it.

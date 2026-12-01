@@ -6,7 +6,8 @@ enum RegisterOutcome {
   /// The server needs no confirmation: the session is already stored.
   signedIn,
 
-  /// A link went to the address; nothing is signed in until it is opened.
+  /// A 6-digit code went to the address; nothing is signed in until it is
+  /// typed back ([AuthApi.confirmCode]).
   verificationSent,
 }
 
@@ -38,12 +39,15 @@ class AuthApi {
     String? attestation,
     String? nonce,
   }) async {
-    final body = await api.postAnonymous('/v1/auth/device', body: {
-      'device_id': deviceId,
-      'platform': platform,
-      if (attestation != null) 'attestation': attestation,
-      if (nonce != null) 'nonce': nonce,
-    });
+    final body = await api.postAnonymous(
+      '/v1/auth/device',
+      body: {
+        'device_id': deviceId,
+        'platform': platform,
+        if (attestation != null) 'attestation': attestation,
+        if (nonce != null) 'nonce': nonce,
+      },
+    );
     return _store(body);
   }
 
@@ -54,16 +58,16 @@ class AuthApi {
     required String password,
     required String deviceId,
   }) async {
-    final body = await api.post('/v1/auth/signup', body: {
-      'email': email,
-      'password': password,
-      'device_id': deviceId,
-    });
+    final body = await api.post(
+      '/v1/auth/signup',
+      body: {'email': email, 'password': password, 'device_id': deviceId},
+    );
     return _store(body);
   }
 
   /// What signing up asks for on this server.
-  Future<({bool inviteRequired, bool emailVerificationRequired})> options() async {
+  Future<({bool inviteRequired, bool emailVerificationRequired})>
+  options() async {
     final body = await api.get('/v1/auth/options');
     return (
       inviteRequired: body['invite_required'] == true,
@@ -80,12 +84,15 @@ class AuthApi {
     String? inviteCode,
   }) async {
     final code = inviteCode?.trim();
-    final body = await api.postAnonymous('/v1/auth/register', body: {
-      'email': email,
-      'password': password,
-      'device_id': deviceId,
-      'invite_code': (code == null || code.isEmpty) ? null : code,
-    });
+    final body = await api.postAnonymous(
+      '/v1/auth/register',
+      body: {
+        'email': email,
+        'password': password,
+        'device_id': deviceId,
+        'invite_code': (code == null || code.isEmpty) ? null : code,
+      },
+    );
     final tokens = body['tokens'];
     if (body['status'] == 'signed_in' && tokens is Map<String, Object?>) {
       return (outcome: RegisterOutcome.signedIn, userId: await _store(tokens));
@@ -101,7 +108,29 @@ class AuthApi {
   }
 
   Future<void> resendVerification(String email) async {
-    await api.postAnonymous('/v1/auth/resend-verification', body: {'email': email});
+    await api.postAnonymous(
+      '/v1/auth/resend-verification',
+      body: {'email': email},
+    );
+  }
+
+  /// Confirms the address with the emailed 6-digit code and signs this device
+  /// in. Refused with an [ApiException] whose detail is `code_invalid`,
+  /// `code_expired` or `code_attempts`. Returns the account id.
+  Future<String> confirmCode({
+    required String email,
+    required String code,
+    required String deviceId,
+  }) async {
+    final body = await api.postAnonymous(
+      '/v1/auth/verify-code',
+      body: {
+        'email': email,
+        'code': code.replaceAll(RegExp(r'\D'), ''),
+        'device_id': deviceId,
+      },
+    );
+    return _store(body['tokens']! as Map<String, Object?>);
   }
 
   /// Signing in on a second device, or after a reinstall (§8.3).
@@ -110,11 +139,10 @@ class AuthApi {
     required String password,
     required String deviceId,
   }) async {
-    final body = await api.postAnonymous('/v1/auth/login', body: {
-      'email': email,
-      'password': password,
-      'device_id': deviceId,
-    });
+    final body = await api.postAnonymous(
+      '/v1/auth/login',
+      body: {'email': email, 'password': password, 'device_id': deviceId},
+    );
     return _store(body);
   }
 

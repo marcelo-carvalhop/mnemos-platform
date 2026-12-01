@@ -110,12 +110,6 @@ export const routes: Routes = [
     path: 'redefinir-senha',
     loadComponent: () => import('./features/landing/password').then((m) => m.ResetPassword),
   },
-  {
-    // O link do e-mail de confirmação. Sem guarda: quem abre pode já ter sessão
-    // (outro login neste navegador) e o link ainda precisa valer.
-    path: 'confirmar',
-    loadComponent: () => import('./features/landing/confirm').then((m) => m.Confirm),
-  },
   // Uma URL desconhecida volta para a raiz, e a raiz já decide entre a landing
   // e o aplicativo pelos `canMatch` acima.
   //

@@ -66,29 +66,54 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
 
     <main class="panel">
       @if (sentTo(); as address) {
-        <section class="sent" aria-live="polite">
-          <p class="kicker">Quase lá</p>
+        <form class="sent" (submit)="confirmCode($event)" aria-live="polite">
           <h1>Confirme seu e-mail</h1>
           <p class="lede">
-            Mandamos um link para <strong>{{ address }}</strong
-            >. Abra o e-mail e toque em <em>Confirmar e-mail</em>. Você entra direto, neste ou em
-            outro aparelho.
+            Mandamos um código de 6 dígitos para <strong>{{ address }}</strong
+            >. Digite-o aqui para ativar a conta.
           </p>
-          <p class="hint">Não chegou em um minuto? Olhe o spam ou peça outro link.</p>
 
-          @if (notice(); as message) {
-            <p class="notice" role="status">{{ message }}</p>
-          }
+          <div class="box">
+            <label>
+              <span>Código</span>
+              <input
+                class="code"
+                type="text"
+                name="code"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="7"
+                placeholder="000000"
+                required
+                [(ngModel)]="code"
+                [disabled]="busy()"
+              />
+            </label>
 
-          <button class="primary" type="button" (click)="resend()" [disabled]="busy()">
-            {{ busy() ? 'Um momento…' : 'Mandar o link de novo' }}
-          </button>
+            @if (problem(); as message) {
+              <p class="problem" role="alert">{{ message }}</p>
+            }
+            @if (notice(); as message) {
+              <p class="notice" role="status">{{ message }}</p>
+            }
+
+            <button class="primary" type="submit" [disabled]="!codeReady() || busy()">
+              {{ busy() ? 'Um momento…' : 'Confirmar e entrar' }}
+            </button>
+
+            <div class="invite-row">
+              <span>Não chegou? Olhe o spam.</span>
+              <button type="button" class="link" (click)="resend()" [disabled]="busy()">
+                Mandar outro código
+              </button>
+            </div>
+          </div>
 
           <p class="switch">
-            Já confirmou?
-            <button type="button" (click)="backToSignIn()">Entrar</button>
+            E-mail errado?
+            <button type="button" (click)="backToSignIn()">Trocar</button>
           </p>
-        </section>
+        </form>
       } @else {
         <form (submit)="submit($event)">
           <h1>{{ creating() ? 'Criar sua conta' : 'Entrar' }}</h1>
@@ -183,7 +208,7 @@ const CHOSEN: Record<string, { name: string; price: string }> = {
                 {{ message }}
                 @if (unconfirmed()) {
                   <button type="button" class="inline" (click)="resend()" [disabled]="busy()">
-                    Mandar o link de novo
+                    Mandar um código
                   </button>
                 }
               </p>
@@ -267,10 +292,13 @@ export class SignIn {
   protected readonly busy = signal(false);
   protected readonly problem = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
-  /** O login recusou por e-mail não confirmado: oferece mandar o link de novo. */
+  /** O login recusou por e-mail não confirmado: oferece mandar um código. */
   protected readonly unconfirmed = signal(false);
-  /** Depois de criar a conta num servidor com confirmação: para quem foi o link. */
+  /** Depois de criar a conta num servidor com confirmação: para quem foi o código. */
   protected readonly sentTo = signal<string | null>(null);
+  /** O código de 6 dígitos do e-mail (espaços e traços são ignorados). */
+  protected readonly code = signal('');
+  protected readonly codeReady = computed(() => this.code().replace(/\D/g, '').length === 6);
   /**
    * Na dúvida, pede o convite: um campo a mais num servidor aberto custa menos
    * que um cadastro recusado sem explicação num fechado.
@@ -382,9 +410,11 @@ export class SignIn {
     this.unconfirmed.set(false);
   }
 
+  /** "E-mail errado? Trocar": volta ao formulário de criar conta, com o e-mail para corrigir. */
   protected backToSignIn(): void {
     this.sentTo.set(null);
-    this.creating.set(false);
+    this.code.set('');
+    this.creating.set(true);
     this.password.set('');
     this.notice.set(null);
     this.problem.set(null);
@@ -420,8 +450,33 @@ export class SignIn {
       else await this.router.navigate(['/hoje']);
     } catch (e) {
       this.busy.set(false);
-      this.unconfirmed.set(e instanceof ApiError && e.detail === 'email_not_verified');
+      if (e instanceof ApiError && e.detail === 'email_not_verified') {
+        // Conta criada e nunca confirmada: vai para o código e manda um novo
+        // (o de antes pode ter vencido).
+        this.sentTo.set(email);
+        void this.resend();
+        return;
+      }
       this.problem.set(explain(e, this.creating()));
+    }
+  }
+
+  protected async confirmCode(event: Event): Promise<void> {
+    event.preventDefault();
+    const email = this.sentTo();
+    if (!email || !this.codeReady() || this.busy()) return;
+    this.busy.set(true);
+    this.problem.set(null);
+    this.notice.set(null);
+    try {
+      await this.session.confirmCode(email, this.code().replace(/\D/g, ''));
+      await this.sync.syncNow();
+      if (this.chosen())
+        await this.router.navigate(['/carteira'], { queryParams: { plano: this.plan } });
+      else await this.router.navigate(['/hoje']);
+    } catch (e) {
+      this.busy.set(false);
+      this.problem.set(explainCode(e));
     }
   }
 
@@ -434,9 +489,7 @@ export class SignIn {
       await this.session.resendVerification(email);
       this.problem.set(null);
       this.unconfirmed.set(false);
-      this.notice.set(
-        `Se houver uma confirmação pendente para ${email}, um link novo está a caminho.`,
-      );
+      this.notice.set(`Um código novo está a caminho de ${email}. Pode levar um minuto.`);
     } catch (e) {
       this.problem.set(
         e instanceof Offline
@@ -461,13 +514,26 @@ function explain(error: unknown, creating: boolean): string {
     if (error.detail === 'invite_invalid') return 'Esse código de convite não confere.';
     if (error.detail === 'email_signup_closed') return 'Crie a conta com o Google.';
     if (error.detail === 'email_not_verified')
-      return 'Falta confirmar o e-mail. Abra o link que mandamos quando você criou a conta.';
+      return 'Falta confirmar o e-mail com o código que mandamos.';
     if (error.status === 409) return 'Já existe uma conta com este e-mail.';
     if (error.status === 401 || error.status === 403) return 'E-mail ou senha não conferem.';
     if (error.status === 422) return 'Confira o e-mail e use ao menos 8 caracteres na senha.';
     if (error.isTransient) return 'O servidor tropeçou. Tente de novo em instantes.';
   }
   return creating ? 'Não consegui criar a conta agora.' : 'Não consegui entrar agora.';
+}
+
+/** A recusa do código de confirmação, em português. */
+function explainCode(error: unknown): string {
+  if (error instanceof Offline) return 'Sem conexão com o servidor. Tente de novo.';
+  if (error instanceof ApiError) {
+    if (error.detail === 'code_expired') return 'Esse código venceu. Mande outro código.';
+    if (error.detail === 'code_attempts')
+      return 'Foram muitas tentativas com esse código. Mande um código novo.';
+    if (error.detail === 'code_invalid') return 'Esse código não confere. Confira o e-mail.';
+    if (error.isTransient) return 'O servidor tropeçou. Tente de novo em instantes.';
+  }
+  return 'Não consegui confirmar agora. Tente de novo.';
 }
 
 /** O script do botão do Google, carregado só quando a tela de entrar abre. */
