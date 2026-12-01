@@ -1,598 +1,127 @@
 <header class="nav">
   <nav aria-label="Principal" class="wrap nav-row">
     <a class="brand" href="#topo">
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none">
         <rect x="3" y="6" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.8" />
         <rect x="7" y="2" width="14" height="14" rx="3" class="mark-fill" />
       </svg>
       Mnemos
     </a>
     <div class="nav-links">
-      <a href="#como-funciona">Como funciona</a>
       <a href="#planos">Planos</a>
-      <a href="#superficies">Aparelhos</a>
-      <a href="#para-quem">Para quem</a>
-      <a href="#perguntas">Perguntas</a>
-    </div>
-    <div class="nav-actions">
-      <a class="pill ghost" routerLink="/entrar">Entrar</a>
-      <a class="pill dark" routerLink="/entrar" [queryParams]="ctaQuery()">{{ ctaShort() }}</a>
+      <a href="#perguntas" class="wide-only">Perguntas</a>
+      <a routerLink="/entrar">Entrar</a>
+      <a class="btn wide-only" routerLink="/entrar" [queryParams]="ctaQuery()">{{ ctaShort() }}</a>
     </div>
   </nav>
 </header>
 
 <main id="topo">
-  <!-- Herói -->
-  <section class="hero">
-    <div class="grid-bg" aria-hidden="true"></div>
-    <div class="wrap hero-row">
-      <div class="hero-copy">
-        <p class="eyebrow muted">
-          <span class="dot" aria-hidden="true"></span>Repetição espaçada · no celular, no computador
-          e na tela e-ink
-        </p>
-        <h1 class="display">
-          O que você aprendeu,<br /><span class="quiet">de volta na hora certa.</span>
-        </h1>
-        <p class="lead">
-          O Mnemos traz cada ideia de volta pouco antes de você esquecer. Cards curtos, uma ideia
-          cada, revisados onde você estiver.
-        </p>
-        <div class="row">
-          <a class="pill dark lg" routerLink="/entrar" [queryParams]="ctaQuery()">
-            {{ ctaLong() }}
-            <svg
-              aria-hidden="true"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
-            </svg>
-          </a>
-          <a class="pill outline lg" routerLink="/entrar" [queryParams]="ctaQuery()"
-            >Ver como funciona</a
-          >
-        </div>
-        <p class="fine">
+  <section class="wrap hero">
+    <div class="hero-copy">
+      <h1>
+        O que você aprendeu,<br />
+        <span class="quiet">de volta na hora certa.</span>
+      </h1>
+      <p class="lead">
+        A IA transforma o que você estuda em cards, e o Mnemos traz cada um de volta pouco antes de
+        você esquecer.
+      </p>
+      <div class="cta-row">
+        <a class="btn lg" routerLink="/entrar" [queryParams]="ctaQuery()">{{ ctaLong() }}</a>
+        <span class="muted small">
           @if (inviteOnly()) {
-            No beta, quem entra com convite usa tudo, com IA, sem pagar.
+            Só com convite, por enquanto
           } @else {
-            Comece grátis. A IA que escreve os cards vem nos planos pagos.
+            Sem cartão
           }
-        </p>
-      </div>
-
-      <div class="hero-shot">
-        <img
-          class="showcase"
-          src="/landing/hero-showcase.webp"
-          width="1400"
-          height="1060"
-          fetchpriority="high"
-          alt="O Mnemos no computador (criando cards com IA), no celular (revisando um card) e no terminal e-ink (a fila do dia)"
-        />
+        </span>
       </div>
     </div>
+
+    <figure class="video" aria-label="Como funciona, em 46 segundos">
+      <video
+        src="/landing/como-funciona.mp4"
+        poster="/landing/como-funciona.jpg"
+        controls
+        playsinline
+        preload="metadata"
+        width="1280"
+        height="720"
+      ></video>
+      <figcaption>
+        <span>Como funciona, no computador e no celular</span>
+        <span class="mono">0:46</span>
+      </figcaption>
+    </figure>
   </section>
 
-  <!-- Números -->
-  <section class="numbers" aria-label="Em números">
-    <div class="wrap numbers-row">
-      <div>
-        <p class="figure">1</p>
-        <p>ideia por card. Curto o bastante para responder sem pensar no formato.</p>
-      </div>
-      <div>
-        <p class="figure">0</p>
-        <p>cards entram sem você. A IA sugere e você aprova um por um.</p>
-      </div>
-      <div>
-        <p class="figure">100<span class="unit">%</span></p>
-        <p>do estudo funciona offline. Sincroniza quando a rede voltar.</p>
-      </div>
-      <div>
-        <p class="figure">3</p>
-        <p>telas, um histórico só. Respondeu em uma, as outras já sabem.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Como funciona -->
-  <section id="como-funciona" class="wrap section">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow accent">Como funciona</p>
-        <h2 class="title">
-          Do material que você já tem<br /><span class="quiet">a uma memória que dura.</span>
-        </h2>
-      </div>
-      <p class="section-lead">
-        Três etapas, e só a terceira se repete. O intervalo de cada card sai de como você respondeu
-        da última vez.
+  <section id="planos" class="wrap section plans">
+    <h2>Planos</h2>
+    @if (promo(); as p) {
+      <p class="promo">
+        {{ p.description || 'Promoção' }}: com o cupom <b class="mono">{{ p.code }}</b> até
+        {{ promoUntil() }}, preço de promoção por {{ p.months }} meses.
       </p>
-    </div>
-
-    <div class="stages">
-      <article class="stage">
-        <div class="stage-head">
-          <span class="num">1</span><span class="eyebrow">Trazer</span
-          ><span class="meter m1" aria-hidden="true"></span>
-        </div>
-        <div class="stage-shot">
-          <div class="chips">
-            <span class="chip on">Assunto</span><span class="chip">Texto</span
-            ><span class="chip">Foto</span><span class="chip">PDF</span>
-          </div>
-          <div class="field">
-            Controle de constitucionalidade: ADI, ADC e ADPF, quem pode propor e efeitos da decisão
-          </div>
-          <div class="between small muted">
-            <span>ou escreva o card à mão</span>
-            <span class="ai-pill">Gerar cards</span>
-          </div>
-        </div>
-        <div class="stage-body">
-          <h3>Escreva, cole ou descreva</h3>
-          <p>
-            Escreva seus cards, ou dê à IA um assunto, um texto, a foto de uma página ou um PDF. Ela
-            propõe cards curtos, uma ideia cada.
-          </p>
-        </div>
-      </article>
-
-      <article class="stage">
-        <div class="stage-head">
-          <span class="num">2</span><span class="eyebrow">Aprovar</span
-          ><span class="meter m2" aria-hidden="true"></span>
-        </div>
-        <div class="stage-shot">
-          <div class="item">
-            <p>Quem pode propor uma ADI?</p>
-            <span class="tag good">aprovado</span>
-          </div>
-          <div class="item">
-            <p>Qual o efeito da decisão em ADC?</p>
-            <span class="tag easy">editado</span>
-          </div>
-          <div class="item gone">
-            <p>História do STF desde 1891</p>
-            <span class="tag again">descartado</span>
-          </div>
-        </div>
-        <div class="stage-body">
-          <h3>Aprove um por um</h3>
-          <p>
-            Nenhum card entra no baralho sem passar por você. Edite o que quiser, descarte o que não
-            serve. O que fica é seu.
-          </p>
-        </div>
-      </article>
-
-      <article class="stage">
-        <div class="stage-head">
-          <span class="num solid">3</span><span class="eyebrow ink">Revisar · todo dia</span
-          ><span class="meter m3" aria-hidden="true"></span>
-        </div>
-        <div class="stage-shot hero-block">
-          <p class="eyebrow on-dark">Vencendo agora</p>
-          <p class="due"><span class="due-n">12</span><span>cards em 2 baralhos</span></p>
-          <div class="between due-foot">
-            <span>cerca de 6 minutos</span>
-            <span class="light-pill">Estudar</span>
-          </div>
-        </div>
-        <div class="stage-body">
-          <h3>Revise só o que vence hoje</h3>
-          <p>
-            Cada card volta pouco antes de você esquecer. O que você já sabe aparece cada vez menos;
-            o que custa a entrar, mais vezes.
-          </p>
-        </div>
-      </article>
-    </div>
-  </section>
-
-  <!-- Planos -->
-  <section id="planos" class="wrap section-tight pricing">
-    <div class="pricing-head">
-      <p class="eyebrow accent">Planos</p>
-      <h2 class="title">Comece grátis.<br /><span class="quiet">Assine quando precisar.</span></h2>
-      <p class="muted pricing-lede">
-        Sem cartão para começar. Mude de plano ou cancele quando quiser.
-      </p>
-      @if (promo(); as p) {
-        <p class="promo">
-          <span class="promo-tag">{{ p.description || 'Promoção' }}</span>
-          <span
-            >Cupom <b class="promo-code">{{ p.code }}</b
-            >: Essencial e Com IA com desconto por {{ p.months }} meses. Válido até
-            {{ promoUntil() }}.</span
-          >
-        </p>
-      }
-    </div>
-    <div class="tiers" role="list">
+    }
+    <div class="tiers">
       @for (tier of tiers; track tier.id) {
-        <article class="tier" role="listitem" [class.featured]="tier.featured">
-          @if (tier.featured) {
-            <span class="tier-badge">Recomendado</span>
-          }
-          <p class="tier-name" [class.ai-text]="tier.featured">{{ tier.name }}</p>
-          <p class="tier-for">{{ tier.tagline }}</p>
-          @if (promoPrice(tier.id); as off) {
-            <p class="tier-was">
-              <s>{{ tier.price }}</s>
-            </p>
-            <p class="tier-price">
-              {{ off }}
-              <span class="per">{{ tier.per }}</span>
-            </p>
-            <p class="tier-note">
-              Com o cupom {{ promo()?.code }}, por {{ promo()?.months }} meses. {{ tier.note }}
-            </p>
-          } @else {
-            <p class="tier-price">
-              {{ tier.price }}
-              @if (tier.per) {
-                <span class="per">{{ tier.per }}</span>
-              }
-            </p>
-            <p class="tier-note">{{ tier.note }}</p>
-          }
-          <a
-            class="pill lg block"
-            [class.dark]="!tier.featured"
-            [class.ai-fill]="tier.featured"
-            routerLink="/entrar"
-            [queryParams]="tier.query"
-            >{{ tier.cta }}</a
-          >
-          <ul>
-            @for (item of tier.items; track item) {
-              <li>{{ item }}</li>
+        <a
+          class="tier"
+          [class.featured]="tier.featured"
+          routerLink="/entrar"
+          [queryParams]="tier.query"
+        >
+          <span class="tier-name">
+            {{ tier.name }}
+            @if (tier.featured) {
+              <span class="mono tier-tag">Mais escolhido</span>
             }
-          </ul>
-        </article>
+          </span>
+          @if (promoPrice(tier.id); as off) {
+            <span class="tier-price">{{ off }}<span class="per">/mês</span></span>
+            <span class="tier-summary">{{ tier.summary }}</span>
+            <s class="tier-note">{{ tier.price }}</s>
+          } @else {
+            <span class="tier-price"
+              >{{ tier.price }}
+              @if (tier.id !== 'gratis') {
+                <span class="per">/mês</span>
+              }
+            </span>
+            <span class="tier-summary">{{ tier.summary }}</span>
+            <span class="tier-note">{{ tier.id === 'gratis' ? tier.note : '' }}</span>
+          }
+        </a>
       }
     </div>
-    <p class="plans-note muted">
-      Pague no cartão (renova todo mês) ou no Pix (um mês por vez). Quem assina pode abastecer a
-      carteira com pacotes de créditos, que não expiram.
-    </p>
+    <p class="muted small">Cartão ou Pix. Cancele quando quiser.</p>
   </section>
 
-  <!-- Terminal e-ink: à venda, esgotado, com "Avise-me" -->
-  <section id="terminal" class="wrap section-tight">
-    <div class="terminal">
-      <figure class="terminal-shot">
-        <img
-          src="/landing/device-terminal.webp"
-          alt="O terminal Mnemos: tela de tinta eletrônica mostrando um card"
-          loading="lazy"
-          decoding="async"
-        />
-      </figure>
-      <div class="terminal-copy">
-        <p class="eyebrow accent">Terminal Mnemos</p>
-        <h2 class="title sm">
-          Estude sem abrir o celular.<br /><span class="quiet"
-            >Uma tela só para os seus cards.</span
-          >
-        </h2>
-        <p class="body">
-          Tela de tinta eletrônica, sem notificações e sem brilho na cara. Fica na mesa, mostra os
-          cards do dia e, quando você responde, o celular e o computador já sabem.
-        </p>
-        <div class="terminal-buy">
-          <p class="terminal-price">R$ 1.299,90</p>
-          <span class="soldout">Esgotado</span>
-        </div>
-        @if (terminalSent(); as address) {
-          <p class="terminal-done" role="status">
-            Pronto. Avisamos <strong>{{ address }}</strong> quando chegar o próximo lote.
-          </p>
-        } @else {
-          <form class="notify" (submit)="notifyTerminal($event)">
-            <label class="mn-sr-only" for="terminal-email">Seu e-mail</label>
-            <input
-              id="terminal-email"
-              type="email"
-              name="email"
-              autocomplete="email"
-              placeholder="seu@email.com"
-              required
-              [value]="terminalEmail()"
-              (input)="terminalEmail.set($any($event.target).value)"
-            />
-            <button class="pill lg dark" type="submit" [disabled]="terminalBusy()">
-              {{ terminalBusy() ? 'Enviando…' : 'Avise-me' }}
-            </button>
-          </form>
-          @if (terminalProblem(); as p) {
-            <p class="terminal-problem" role="alert">{{ p }}</p>
-          }
-          <p class="fine faint">
-            Acabou o estoque. Deixe seu e-mail e avisamos quando chegar o próximo lote. Só isso, sem
-            propaganda.
-          </p>
-        }
-      </div>
-    </div>
-  </section>
-
-  <!-- Métrica -->
-  <section class="wrap section-tight">
-    <div class="metric">
-      <div class="metric-copy">
-        <p class="eyebrow good-text">O que importa é o que fica</p>
-        <h2 class="title sm">
-          Não contamos cards escritos.<br /><span class="quiet"
-            >Mostramos o quanto você lembra.</span
-          >
-        </h2>
-        <p class="body">
-          O que importa é quanto tempo o que você sabe fica de pé sem revisão. A cada resposta certa
-          no dia certo, a curva do esquecimento fica mais lenta e o próximo intervalo, mais longo.
-        </p>
-        <div class="stats">
-          <div>
-            <p class="eyebrow">Retenção 90 d</p>
-            <p class="figure good-text">87<span class="unit">%</span></p>
-          </div>
-          <div>
-            <p class="eyebrow">Cards maduros</p>
-            <p class="figure">214</p>
-          </div>
-        </div>
-        <p class="fine faint">Exemplo da tela de progresso.</p>
-      </div>
-      <figure class="metric-chart">
-        <svg
-          role="img"
-          aria-label="Curvas de esquecimento: depois de cada revisão a lembrança cai mais devagar"
-          viewBox="0 0 560 320"
-        >
-          <line x1="40" y1="20" x2="40" y2="270" class="axis" />
-          <line x1="40" y1="270" x2="540" y2="270" class="axis" />
-          <line x1="40" y1="70" x2="540" y2="70" class="axis" stroke-dasharray="3 5" />
-          <text x="34" y="74" text-anchor="end">90%</text>
-          <path d="M40 30 C 70 120, 95 200, 130 240" class="c1" />
-          <path d="M80 30 C 120 90, 160 140, 210 170" class="c2" />
-          <path d="M160 30 C 230 70, 290 100, 360 118" class="c3" />
-          <path d="M300 30 C 390 50, 460 64, 540 74" class="c4" />
-          <circle cx="80" cy="30" r="5" class="p" />
-          <circle cx="160" cy="30" r="5" class="p" />
-          <circle cx="300" cy="30" r="5" class="p last" />
-          <text x="80" y="292" text-anchor="middle">1 d</text>
-          <text x="160" y="292" text-anchor="middle">4 d</text>
-          <text x="300" y="292" text-anchor="middle">12 d</text>
-          <text x="540" y="292" text-anchor="end">tempo</text>
-        </svg>
-        <figcaption>Cada revisão no momento certo deixa a curva seguinte mais lenta.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <!-- Superfícies -->
-  <section id="superficies" class="dark">
-    <div class="wrap section">
-      <p class="eyebrow on-dark">Celular, computador e e-ink</p>
-      <h2 class="title on-dark-title">
-        Respondeu em um,<br /><span class="quiet-dark">os outros já sabem.</span>
-      </h2>
-
-      <div class="surfaces">
-        <div class="tabs" role="tablist" aria-label="Aparelhos">
-          <button
-            type="button"
-            role="tab"
-            class="tab"
-            [class.on]="surface() === 'phone'"
-            [attr.aria-selected]="surface() === 'phone'"
-            (click)="surface.set('phone')"
-          >
-            <span class="tab-title"><span class="mono">01</span>No celular</span>
-            @if (surface() === 'phone') {
-              <span class="tab-body"
-                >Para os minutos soltos do dia. Funciona offline e lembra você uma vez por dia, no
-                horário que escolher.</span
-              >
-            }
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="tab"
-            [class.on]="surface() === 'web'"
-            [attr.aria-selected]="surface() === 'web'"
-            (click)="surface.set('web')"
-          >
-            <span class="tab-title"><span class="mono">02</span>No navegador</span>
-            @if (surface() === 'web') {
-              <span class="tab-body"
-                >Para escrever cards com teclado de verdade e organizar a biblioteca. Nada a
-                instalar.</span
-              >
-            }
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="tab"
-            [class.on]="surface() === 'ink'"
-            [attr.aria-selected]="surface() === 'ink'"
-            (click)="surface.set('ink')"
-          >
-            <span class="tab-title"><span class="mono">03</span>No terminal e-ink</span>
-            @if (surface() === 'ink') {
-              <span class="tab-body"
-                >Uma tela na mesa, sem notificações e sem redes sociais por perto. Os cards do dia
-                chegam pelo Wi-Fi; as respostas voltam para o seu histórico.</span
-              >
-            }
-          </button>
-          <p class="tabs-note mono">
-            Mesmos cards, mesmo cronograma. O que você revisou no ônibus não volta de novo na mesa.
-          </p>
-        </div>
-
-        <div class="stage-dark">
-          @switch (surface()) {
-            @case ('phone') {
-              <img
-                class="device phone-shot"
-                src="/landing/device-phone.webp"
-                width="560"
-                height="1091"
-                loading="lazy"
-                alt="Revisão no celular: a pergunta, a resposta e os botões Errei, Difícil, Bom e Fácil"
-              />
-            }
-            @case ('web') {
-              <img
-                class="device web-shot"
-                src="/landing/device-web.webp"
-                width="1100"
-                height="779"
-                loading="lazy"
-                alt="O Mnemos no navegador, criando cards com IA a partir de um assunto"
-              />
-            }
-            @case ('ink') {
-              <img
-                class="device ink-shot"
-                src="/landing/device-terminal.webp"
-                width="560"
-                height="1046"
-                loading="lazy"
-                alt="O terminal e-ink do Mnemos mostrando a fila de hoje"
-              />
-            }
-          }
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Para quem -->
-  <section id="para-quem" class="wrap section">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow accent">Para quem</p>
-        <h2 class="title">Memória não é só<br /><span class="quiet">coisa de vestibular.</span></h2>
-      </div>
-      <p class="section-lead">
-        Serve para tudo que precisa estar na ponta da língua no dia que importa, seja a prova, o
-        plantão ou a reunião.
-      </p>
-    </div>
-    <div class="audiences">
-      <article class="audience">
-        <p class="eyebrow">Concursos</p>
-        <h3>Lei seca, súmulas e prazos sem reler o edital inteiro.</h3>
-        <p class="sample">Qual o prazo para interpor recurso extraordinário?</p>
-      </article>
-      <article class="audience">
-        <p class="eyebrow">Medicina e saúde</p>
-        <h3>Doses, vias e mecanismos que precisam vir na hora.</h3>
-        <p class="sample">Qual o antídoto da intoxicação por paracetamol?</p>
-      </article>
-      <article class="audience">
-        <p class="eyebrow">Idiomas</p>
-        <h3>Vocabulário que fica, em vez de lista que some.</h3>
-        <p class="sample">Como se diz “prazo de entrega” em inglês?</p>
-      </article>
-      <article class="audience">
-        <p class="eyebrow">Tecnologia</p>
-        <h3>Protocolos, comandos e certificações sem decoreba de véspera.</h3>
-        <p class="sample">Em que camada do modelo OSI opera um roteador?</p>
-      </article>
-    </div>
-  </section>
-
-  <!-- Confiança -->
-  <section class="wrap section-tight">
+  <section class="wrap section">
+    <h2>Feito para durar</h2>
     <div class="trust">
-      <div class="trust-head">
-        <div>
-          <p class="eyebrow accent">Feito para durar</p>
-          <h2 class="title sm">
-            Anos de estudo merecem<br /><span class="quiet">mais que um app de modinha.</span>
-          </h2>
-        </div>
-        <div class="badges">
-          <span>LGPD</span><span>Offline primeiro</span><span>Exportação completa</span
-          ><span>Sem anúncios</span>
-        </div>
-      </div>
-      <div class="trust-grid">
-        <div>
-          <h3>Funciona sem internet</h3>
-          <p>
-            Você estuda mesmo sem conexão. O servidor guarda uma cópia e mantém seus aparelhos em
-            dia.
-          </p>
-        </div>
-        <div>
-          <h3>Exportar é um botão</h3>
-          <p>
-            Baralhos, cards e todo o histórico num arquivo só. Dá para reconstruir tudo, mesmo se
-            você parar de pagar.
-          </p>
-        </div>
-        <div>
-          <h3>Apagar também</h3>
-          <p>
-            Apagar a conta apaga no servidor e no aparelho, sem cópia guardada. Seus direitos pela
-            LGPD, a dois toques.
-          </p>
-        </div>
-        <div>
-          <h3>Sem cobrança de presença</h3>
-          <p>
-            Um lembrete por dia, no horário que você escolher. Nada de notificação insistente para
-            prender você no app.
-          </p>
-        </div>
-      </div>
+      <p><b>Funciona sem internet</b>Sincroniza quando a conexão voltar.</p>
+      <p><b>Sem anúncios</b>Um lembrete por dia, no horário que você escolher.</p>
+      <p><b>Exporta tudo</b>Baralhos, cards e histórico num arquivo só.</p>
+      <p><b>Apaga tudo</b>No servidor e no aparelho, pela LGPD.</p>
     </div>
   </section>
 
-  <!-- Perguntas -->
-  <section id="perguntas" class="wrap section-tight faq">
-    <div class="faq-head">
-      <p class="eyebrow accent">Perguntas</p>
-      <h2 class="title sm">O que costumam<br /><span class="quiet">perguntar.</span></h2>
-    </div>
-    <div class="faq-list">
+  <section id="perguntas" class="wrap section faq">
+    <h2>Perguntas</h2>
+    <div>
       @if (inviteOnly()) {
         <details>
-          <summary>Como consigo um convite?<span class="plus" aria-hidden="true">+</span></summary>
+          <summary>Como consigo um convite?</summary>
           <p>
-            Durante o beta, o Mnemos está aberto só para convidados, que testam a versão com IA
-            antes de todo mundo. Quem convida passa um código; com ele você cria a conta e já começa
-            a estudar.
+            Por enquanto o Mnemos está aberto só para convidados. Quem convida passa um código; com
+            ele você cria a conta e já começa a estudar.
           </p>
         </details>
       }
       <details>
-        <summary>Quanto custa?<span class="plus" aria-hidden="true">+</span></summary>
-        <p>
-          O Grátis não custa nada: até 3 baralhos e 20 créditos de IA por mês para gerar de um
-          assunto. O Essencial custa R$ 19,90 por mês, com baralhos sem limite e 100 créditos de IA.
-          O Com IA custa R$ 39,90 por mês, com 1.000 créditos de IA e o chat para tirar dúvidas. Com
-          um cupom de promoção, o preço cai por alguns meses.
-        </p>
-      </details>
-      <details>
-        <summary>O que é repetição espaçada?<span class="plus" aria-hidden="true">+</span></summary>
+        <summary>O que é repetição espaçada?</summary>
         <p>
           É revisar cada coisa pouco antes de esquecê-la. Cada lembrança bem-sucedida dura mais que
           a anterior, então os intervalos crescem: um dia, quatro dias, duas semanas, meses. Você
@@ -600,21 +129,22 @@
         </p>
       </details>
       <details>
-        <summary>A IA pode errar?<span class="plus" aria-hidden="true">+</span></summary>
+        <summary>A IA pode errar?</summary>
         <p>
           Pode, e por isso nada entra sem a sua aprovação. A IA sugere, e você lê, edita ou descarta
           cada card antes de ele ir para o baralho.
         </p>
       </details>
       <details>
-        <summary>Preciso do terminal e-ink?<span class="plus" aria-hidden="true">+</span></summary>
+        <summary>Quanto custa?</summary>
         <p>
-          Não. O celular e o navegador fazem tudo. O terminal é para quem quer estudar longe do
-          telefone, com uma tela que não brilha e não distrai.
+          O Grátis não custa nada: até 3 baralhos e 20 créditos de IA por mês. O Essencial custa R$
+          19,90 por mês e o Com IA, R$ 39,90. Com um cupom de promoção, o preço cai por alguns
+          meses.
         </p>
       </details>
       <details>
-        <summary>E se eu ficar sem internet?<span class="plus" aria-hidden="true">+</span></summary>
+        <summary>E se eu ficar sem internet?</summary>
         <p>
           Continue estudando. Tudo fica no aparelho e sincroniza quando a conexão voltar. Só a
           geração por IA precisa de rede.
@@ -623,55 +153,30 @@
     </div>
   </section>
 
-  <!-- Chamada final -->
-  <section class="wrap final-wrap">
-    <div class="final">
-      <div class="final-copy">
-        @if (inviteOnly()) {
-          <h2>Recebeu um convite?</h2>
-          <p>
-            Crie sua conta com o código e traga o primeiro assunto. Em dez minutos você está
-            revisando.
-          </p>
-        } @else {
-          <h2>Comece pelo que você já estuda.</h2>
-          <p>Crie sua conta, traga o primeiro assunto e em dez minutos você está revisando.</p>
-        }
-      </div>
-      <a class="pill light lg" routerLink="/entrar" [queryParams]="ctaQuery()">
-        {{ ctaLong() }}
-        <svg
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M5 12h14" />
-          <path d="m13 6 6 6-6 6" />
-        </svg>
-      </a>
-    </div>
+  <section class="wrap section final">
+    <h2>
+      @if (inviteOnly()) {
+        Recebeu um convite?
+      } @else {
+        Comece pelo que <span class="quiet">você já estuda.</span>
+      }
+    </h2>
+    <a class="btn lg" routerLink="/entrar" [queryParams]="ctaQuery()">{{ ctaLong() }}</a>
   </section>
 </main>
 
 <footer class="footer">
   <div class="wrap footer-row">
     <span class="brand small-brand">
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none">
         <rect x="3" y="6" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.8" />
         <rect x="7" y="2" width="14" height="14" rx="3" class="mark-fill" />
       </svg>
       Mnemos
     </span>
-    <a href="#perguntas">Perguntas</a>
+    <a routerLink="/terminal">Terminal e-ink</a>
     <a routerLink="/privacidade">Privacidade</a>
     <a routerLink="/termos">Termos</a>
-    <a routerLink="/entrar">Entrar</a>
-    <span class="mono faint">Feito no Brasil</span>
+    <span class="muted">contato&#64;mnemoscards.com</span>
   </div>
 </footer>

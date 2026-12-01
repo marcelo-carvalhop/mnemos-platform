@@ -97,6 +97,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/landing/sign-in').then((m) => m.SignIn),
   },
   {
+    // O terminal e-ink (esgotado, com "Avise-me"), ligado pelo rodapé da landing.
+    path: 'terminal',
+    loadComponent: () => import('./features/landing/terminal').then((m) => m.TerminalPage),
+  },
+  {
     path: 'esqueci-senha',
     loadComponent: () => import('./features/landing/password').then((m) => m.ForgotPassword),
   },
