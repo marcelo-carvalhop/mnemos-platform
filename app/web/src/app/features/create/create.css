@@ -381,7 +381,7 @@ textarea:focus {
     margin-left: -18px;
     margin-right: -18px;
     padding: 12px 18px;
-    background: color-mix(in srgb, var(--mn-surface) 94%, transparent);
+    background: var(--mn-surface);
     border-top: 1px solid var(--mn-line);
   }
 }
