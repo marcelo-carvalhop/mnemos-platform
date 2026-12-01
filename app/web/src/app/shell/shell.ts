@@ -15,6 +15,7 @@ import { Credits } from '../core/credits';
 import { Session } from '../core/session';
 import { Store } from '../core/store';
 import { Sync } from '../core/sync';
+import { PUSH_ORDER } from '../core/models';
 import { Personalize } from './personalize';
 
 /**
@@ -149,7 +150,9 @@ import { Personalize } from './personalize';
             [routerLinkActiveOptions]="{ exact: false }"
             >Configurações</a
           >
-          <button class="quiet" type="button" (click)="leave()">Sair</button>
+          <button class="quiet" type="button" (click)="leave()" [disabled]="leaving()">
+            {{ leaving() ? 'Saindo…' : 'Sair' }}
+          </button>
         </nav>
 
         <!-- Celular: o mesmo menu do aplicativo. Cabeçalho curto em cima,
@@ -372,7 +375,7 @@ import { Personalize } from './personalize';
                 </a>
               </li>
               <li>
-                <button type="button" class="out" (click)="more.close(); leave()">
+                <button type="button" class="out" (click)="leave()" [disabled]="leaving()">
                   <svg
                     aria-hidden="true"
                     width="20"
@@ -386,7 +389,7 @@ import { Personalize } from './personalize';
                   >
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
                   </svg>
-                  Sair
+                  {{ leaving() ? 'Saindo…' : 'Sair' }}
                 </button>
               </li>
             </ul>
@@ -500,12 +503,30 @@ export class Shell {
     }
   }
 
+  /** "Sair" em andamento: o botão vira "Saindo…" e não aceita outro toque. */
+  protected readonly leaving = signal(false);
+
   protected async leave(): Promise<void> {
+    if (this.leaving()) return;
+    this.leaving.set(true);
     // Empurrar antes de sair: o que a pessoa escreveu nesta aba não existe em
-    // nenhum outro lugar, e sair sem enviar apagaria trabalho dela.
-    await this.sync.syncNow();
+    // nenhum outro lugar, e sair sem enviar apagaria trabalho dela. Mas com
+    // prazo: numa rede ruim a sincronia ficava pendurada e o "Sair" parecia
+    // não fazer nada.
+    await Promise.race([this.sync.syncNow(), new Promise((done) => setTimeout(done, 4000))]);
+    const unsent = PUSH_ORDER.some((table) => this.store.outbox(table).length > 0);
+    if (
+      unsent &&
+      !confirm(
+        'Algumas mudanças deste aparelho ainda não foram enviadas e se perdem se você sair agora. Sair mesmo assim?',
+      )
+    ) {
+      this.leaving.set(false);
+      return;
+    }
     this.session.signOut();
     this.store.clear();
-    await this.router.navigate(['/']);
+    this.leaving.set(false);
+    await this.router.navigateByUrl('/', { replaceUrl: true });
   }
 }
