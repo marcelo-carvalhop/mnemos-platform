@@ -1,0 +1,478 @@
+/*
+ * Provas — o visual "A refinada": um botão principal por tela, em tom claro
+ * (nunca marinho cheio), escolhas marcadas com contorno e fundo suave, ritmo
+ * de espaço fixo: 28 entre seções, 12 entre o rótulo e o conteúdo.
+ *
+ * Só tokens do tema: os temas (Rosa, escuro) mudam tudo daqui sem uma linha
+ * nova.
+ */
+:host {
+  --pv-tone: color-mix(in srgb, var(--mn-highlight) 13%, var(--mn-surface-raised));
+  --pv-tone-hover: color-mix(in srgb, var(--mn-highlight) 20%, var(--mn-surface-raised));
+  --pv-tone-ink: color-mix(in srgb, var(--mn-highlight) 55%, var(--mn-text));
+  --pv-pick: color-mix(in srgb, var(--mn-highlight) 7%, var(--mn-surface-raised));
+  --pv-line: color-mix(in srgb, var(--mn-line) 70%, var(--mn-surface-raised));
+  display: block;
+  max-width: 760px;
+  color: var(--mn-text);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sec.tight {
+  gap: 8px;
+}
+
+h1.t {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: var(--mn-tracking-display);
+  line-height: 1.15;
+}
+h2.t {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  font-family: var(--mn-font-ui);
+  letter-spacing: 0;
+}
+.eyebrow {
+  margin: 0;
+  font-family: var(--mn-font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mn-text-faint);
+}
+.sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--mn-text-muted);
+}
+.muted {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--mn-text-faint);
+}
+.mono {
+  font-family: var(--mn-font-mono);
+}
+.figure {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.figure .n {
+  font-size: 52px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-weight: 400;
+}
+.figure .n.md {
+  font-size: 32px;
+}
+.figure .unit {
+  font-size: 16px;
+  color: var(--mn-text-muted);
+}
+
+.tile {
+  background: var(--mn-surface-raised);
+  border: 1px solid var(--pv-line);
+  border-radius: 12px;
+}
+.tile.pad {
+  padding: 22px 20px;
+}
+
+/* Botões: um principal (tom claro), o resto é texto. */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--mn-radius-pill);
+  background: var(--pv-tone);
+  color: var(--pv-tone-ink);
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.btn:hover {
+  background: var(--pv-tone-hover);
+  color: var(--pv-tone-ink);
+}
+.btn:disabled,
+.btn.off {
+  background: var(--mn-surface-sunken);
+  color: var(--mn-text-quiet);
+  cursor: default;
+  pointer-events: none;
+}
+.btn.inline {
+  display: inline-flex;
+  min-height: 42px;
+  padding: 0 18px;
+  font-size: 14.5px;
+}
+.tlink {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mn-highlight);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tlink:hover {
+  color: var(--pv-tone-ink);
+}
+.tlink.quiet {
+  color: var(--mn-text-faint);
+  font-weight: 400;
+}
+.tlink.danger {
+  color: var(--mn-again);
+}
+.ai-ring {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--mn-surface-raised), var(--mn-surface-raised)) padding-box,
+    var(--mn-ai) border-box;
+  color: var(--mn-text);
+}
+
+.chip {
+  display: inline-block;
+  font-size: 12.5px;
+  color: var(--mn-text-muted);
+  background: var(--mn-surface-sunken);
+  border-radius: 6px;
+  padding: 4px 9px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Pílulas de escolha. */
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--mn-radius-pill);
+  border: 1px solid var(--mn-line);
+  background: var(--mn-surface-raised);
+  color: var(--mn-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pill[aria-pressed='true'] {
+  border-color: var(--mn-highlight);
+  background: var(--pv-pick);
+  color: var(--pv-tone-ink);
+  font-weight: 500;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 420px;
+}
+.days button {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--mn-line);
+  background: var(--mn-surface-raised);
+  color: var(--mn-text-quiet);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.days button[aria-pressed='true'] {
+  border-color: var(--mn-highlight);
+  background: var(--pv-pick);
+  color: var(--pv-tone-ink);
+}
+
+/* Opções grandes (rádio em cartão). */
+.opts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.opt {
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--pv-line);
+  background: var(--mn-surface-raised);
+  text-align: left;
+  font: inherit;
+  color: var(--mn-text);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.opt[aria-checked='true'] {
+  border-color: var(--mn-highlight);
+  background: var(--pv-pick);
+}
+.opt b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}
+.opt span {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--mn-text-faint);
+  line-height: 1.5;
+}
+.tag-good {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mn-good);
+  background: var(--mn-good-bg);
+  padding: 2px 7px;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+/* Linhas de lista dentro de um cartão. */
+.rows > * + * {
+  border-top: 1px solid var(--pv-line);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 15px 20px;
+  color: var(--mn-text);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  box-sizing: border-box;
+}
+a.row:hover,
+button.row:hover {
+  background: var(--mn-surface-sunken);
+}
+.row b {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+}
+.row small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--mn-text-faint);
+}
+.row .chev {
+  color: var(--mn-deco);
+  font-size: 18px;
+  line-height: 1;
+}
+.row.num {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+
+/* Barras finas. */
+.bars {
+  padding: 10px 0;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr) 40px;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 20px;
+  font-size: 14px;
+}
+.bar i {
+  display: block;
+  height: 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--mn-highlight) 55%, var(--mn-text-faint));
+}
+.bar i.soft {
+  background: var(--mn-deco);
+}
+.bar b {
+  font-weight: 500;
+  text-align: right;
+  color: var(--mn-text-muted);
+}
+.meter {
+  position: relative;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--mn-line);
+}
+.meter > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--mn-highlight);
+}
+.meter > u {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--mn-text-muted);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.steps span {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--mn-line);
+}
+.steps span.on {
+  background: var(--mn-highlight);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin-left: -6px;
+  font-size: 14.5px;
+  color: var(--mn-text);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.field {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--mn-line);
+  border-radius: 10px;
+  background: var(--mn-surface-raised);
+  font: inherit;
+  font-size: 16px;
+  color: var(--mn-text);
+  box-sizing: border-box;
+  width: 100%;
+}
+.field:focus {
+  outline: 2px solid color-mix(in srgb, var(--mn-highlight) 40%, transparent);
+  outline-offset: 1px;
+}
+
+/* Barra de ação fixa no celular, solta no computador. */
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  max-width: 420px;
+}
+@media (max-width: 900px) {
+  .foot {
+    position: sticky;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    margin: 0 -18px;
+    padding: 14px 18px 16px;
+    max-width: none;
+    background: var(--mn-surface);
+    border-top: 1px solid var(--pv-line);
+    z-index: 3;
+  }
+  .foot.focus {
+    bottom: 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--mn-again-bg);
+  color: var(--mn-again);
+  font-size: 14px;
+}
+.loading {
+  color: var(--mn-text-faint);
+  font-size: 14px;
+}
+
+.sw {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--mn-line-strong);
+  cursor: pointer;
+}
+.sw[aria-checked='true'] {
+  background: var(--mn-highlight);
+}
+.sw i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 28, 61, 0.2);
+  transition: left 0.15s;
+}
+.sw[aria-checked='true'] i {
+  left: 21px;
+}

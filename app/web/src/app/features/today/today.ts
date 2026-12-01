@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Store } from '../../core/store';
 import { Sync } from '../../core/sync';
 import type { ChatContext } from '../../core/chat';
 import { ChatPanel } from '../chat/chat-panel';
 import { OpenGenerations } from '../create/open-generations';
+import { type Home as ProvasHome, ProvasApi } from '../provas/provas-api';
 
 /**
  * Hoje — a tela onde o estudo mora (§5.2).
@@ -146,6 +147,34 @@ import { OpenGenerations } from '../create/open-generations';
               }
             </div>
           </section>
+
+          <!-- O módulo Provas, quando a pessoa tem um objetivo: a sessão do dia
+               fica a um toque daqui, sem competir com a revisão acima. -->
+          @if (provas(); as p) {
+            <a class="tile provas" routerLink="/provas" aria-label="Provas">
+              <p class="eyebrow mn-mono">
+                Provas · Enem
+                @if (p.today.done && !p.today.finished) {
+                  <span class="done">{{ p.today.done }} de {{ p.today.total }} feitas</span>
+                }
+              </p>
+              @if (p.today.finished) {
+                <p class="line">Sessão de hoje concluída.</p>
+              } @else {
+                <p class="line">
+                  {{ p.today.total - p.today.done }}
+                  {{ p.today.total - p.today.done === 1 ? 'questão' : 'questões' }} · cerca de
+                  {{ p.today.minutes }} min
+                </p>
+                @if (p.today.total) {
+                  <span class="pbar" aria-hidden="true"
+                    ><span [style.width.%]="(p.today.done / p.today.total) * 100"></span
+                  ></span>
+                }
+                <span class="go">{{ p.today.done ? 'Continuar a sessão' : 'Começar' }}</span>
+              }
+            </a>
+          }
         </div>
       </div>
 
@@ -210,6 +239,16 @@ import { OpenGenerations } from '../create/open-generations';
 })
 export class Today {
   protected readonly store = inject(Store);
+  private readonly provasApi = inject(ProvasApi);
+  /** A aba Provas resumida; fica nula para quem não tem objetivo (ou sem rede). */
+  protected readonly provas = signal<ProvasHome | null>(null);
+
+  constructor() {
+    this.provasApi.home().then(
+      (h) => this.provas.set(h),
+      () => this.provas.set(null),
+    );
+  }
   protected readonly sync = inject(Sync);
 
   protected readonly due = computed(() => this.store.due());

@@ -456,3 +456,46 @@
     animation: none;
   }
 }
+
+/* Provas: cartão discreto, um toque até a sessão do dia. */
+a.tile.provas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--mn-text);
+  text-decoration: none;
+}
+a.tile.provas:hover {
+  border-color: var(--mn-line-strong);
+}
+.provas .eyebrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.provas .done {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.provas .line {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.provas .pbar {
+  display: block;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--mn-line);
+}
+.provas .pbar span {
+  display: block;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--mn-highlight);
+}
+.provas .go {
+  color: var(--mn-highlight);
+  font-size: 14.5px;
+  font-weight: 500;
+}

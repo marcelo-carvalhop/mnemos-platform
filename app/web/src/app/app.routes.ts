@@ -70,6 +70,34 @@ export const routes: Routes = [
         loadComponent: () => import('./features/create/approval').then((m) => m.Approval),
       },
       {
+        path: 'provas',
+        loadComponent: () => import('./features/provas/provas').then((m) => m.Provas),
+      },
+      {
+        path: 'provas/comecar',
+        loadComponent: () => import('./features/provas/setup').then((m) => m.ProvasSetup),
+      },
+      {
+        path: 'provas/sessao/:sessionId',
+        loadComponent: () => import('./features/provas/session').then((m) => m.ProvasSession),
+      },
+      {
+        path: 'provas/raio-x',
+        loadComponent: () => import('./features/provas/insights').then((m) => m.ProvasProfile),
+      },
+      {
+        path: 'provas/prontidao',
+        loadComponent: () => import('./features/provas/insights').then((m) => m.ProvasReadiness),
+      },
+      {
+        path: 'provas/pesos',
+        loadComponent: () => import('./features/provas/adjust').then((m) => m.ProvasWeights),
+      },
+      {
+        path: 'provas/ajustes',
+        loadComponent: () => import('./features/provas/adjust').then((m) => m.ProvasSettings),
+      },
+      {
         path: 'progresso',
         loadComponent: () => import('./features/progress/progress').then((m) => m.Progress),
       },

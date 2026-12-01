@@ -250,7 +250,7 @@ import { Personalize } from './personalize';
             </span>
             Criar
           </a>
-          <a routerLink="/progresso" routerLinkActive="on" class="tab">
+          <a routerLink="/provas" routerLinkActive="on" class="tab">
             <span class="icon">
               <svg
                 aria-hidden="true"
@@ -263,10 +263,11 @@ import { Personalize } from './personalize';
                 stroke-linecap="round"
                 stroke-linejoin="round"
               >
-                <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+                <path d="M7 3h7l5 5v13H7z" />
+                <path d="M14 3v5h5M10 14l2 2 4-4" />
               </svg>
             </span>
-            Progresso
+            Provas
           </a>
           <button type="button" class="tab" [class.on]="inMore()" (click)="more.showModal()">
             <span class="icon">
@@ -302,6 +303,25 @@ import { Personalize } from './personalize';
               </p>
             </div>
             <ul class="sheet-list">
+              <li>
+                <a routerLink="/progresso" (click)="more.close()">
+                  <svg
+                    aria-hidden="true"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+                  </svg>
+                  Progresso
+                  <span class="chev" aria-hidden="true">›</span>
+                </a>
+              </li>
               <li>
                 <a routerLink="/dispositivo" (click)="more.close()">
                   <svg
@@ -419,6 +439,7 @@ export class Shell {
   protected readonly sections = [
     { path: '/hoje', label: 'Hoje' },
     { path: '/biblioteca', label: 'Biblioteca' },
+    { path: '/provas', label: 'Provas' },
     { path: '/progresso', label: 'Progresso' },
     { path: '/dispositivo', label: 'Dispositivo' },
     { path: '/carteira', label: 'Carteira de IA' },
@@ -435,7 +456,9 @@ export class Shell {
   );
 
   /** A revisão é modo de foco: a moldura sai de cena enquanto ela dura. */
-  protected readonly focus = computed(() => this.route().startsWith('/estudar'));
+  protected readonly focus = computed(
+    () => this.route().startsWith('/estudar') || this.route().startsWith('/provas/sessao'),
+  );
 
   /** Zero (sem selo) até a primeira sincronia: antes dela a fila está inflada. */
   protected readonly dueCount = computed(() => (this.sync.settled() ? this.store.due().length : 0));
@@ -459,7 +482,9 @@ export class Shell {
 
   /** "Mais" fica marcado quando a tela aberta mora dentro dele. */
   protected readonly inMore = computed(() =>
-    ['/dispositivo', '/configuracoes', '/carteira'].some((p) => this.route().startsWith(p)),
+    ['/progresso', '/dispositivo', '/configuracoes', '/carteira'].some((p) =>
+      this.route().startsWith(p),
+    ),
   );
 
   /** O estado da sincronização, nas três formas que as duas barras usam. */

@@ -34,6 +34,11 @@ services:
     command: ["api"]
     restart: unless-stopped
     env_file: .env
+    # As imagens das questões de Provas. A importação escreve aqui (rodada
+    # como root: o volume nasce do root e o app roda sem privilégio); o Caddy
+    # serve em /media, só leitura.
+    volumes:
+      - media:/srv/media
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,6 +93,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../../web:/srv/web:ro
+      - media:/srv/media:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
@@ -95,5 +101,6 @@ services:
 
 volumes:
   postgres-data:
+  media:
   caddy-data:
   caddy-config:

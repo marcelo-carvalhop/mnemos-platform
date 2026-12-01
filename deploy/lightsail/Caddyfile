@@ -39,6 +39,14 @@
 		reverse_proxy server:8000
 	}
 
+	# Imagens das questões de Provas (gráficos, mapas, alternativas em
+	# figura). Arquivos com nome único: podem ficar em cache por muito tempo.
+	handle_path /media/* {
+		root * /srv/media
+		header Cache-Control "public, max-age=2592000, immutable"
+		file_server
+	}
+
 	handle {
 		root * /srv/web
 		try_files {path} /index.html
