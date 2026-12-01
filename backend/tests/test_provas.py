@@ -766,3 +766,27 @@ def test_unit_diagnostic_follows_the_psum_and_grades_in_points(client, headers):
         session.execute(delete(ExamQuestion).where(ExamQuestion.exam == "psum"))
         session.commit()
     service.clear_profile_cache()
+
+
+def test_review_can_bring_a_question_back():
+    from app.provas import classify
+
+    q = ExamQuestion(
+        id="r",
+        exam="enem",
+        year=2020,
+        number=1,
+        area="matematica",
+        alternatives=[],
+        answer="A",
+        source="t",
+        imported_at=datetime.now(UTC),
+    )
+    classify.apply_result(
+        q, {"subject": "matematica", "topic": "funcoes", "valid": False, "issue": "x"}
+    )
+    assert q.active is False
+    classify.apply_result(
+        q, {"subject": "matematica", "topic": "funcoes", "valid": True, "reactivate": True}
+    )
+    assert q.active is True

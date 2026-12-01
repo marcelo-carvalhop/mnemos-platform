@@ -180,6 +180,9 @@ def apply_result(q: ExamQuestion, data: dict, now: datetime | None = None) -> No
     if data.get("valid") is False:
         q.active = False
         logger.warning("question %s flagged: %s", q.id, data.get("issue"))
+    elif data.get("reactivate") is True:
+        # A revisão (segunda opinião) concluiu que a questão está boa.
+        q.active = True
     q.classified_at = now or datetime.now(UTC)
 
 
