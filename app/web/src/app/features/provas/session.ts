@@ -114,7 +114,7 @@ import {
             </p>
           </section>
         }
-        <div class="foot">
+        <div class="foot focus">
           <a class="btn" routerLink="/provas">Concluir</a>
           @if (r.errors.length) {
             <a class="tlink center" routerLink="/provas">Os erros voltam numa próxima sessão</a>
